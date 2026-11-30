@@ -7,6 +7,7 @@ import ipaddress
 import json
 import logging
 import socket
+from concurrent.futures import CancelledError as FutureCancelledError
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
+from anyio import create_task_group, from_thread, to_thread
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -405,9 +407,12 @@ async def request_image(task: ImageGeneration, session: Session, settings: Setti
         await save_task(task.id)
     except asyncio.CancelledError:
         session.rollback()
-        task.status = "downloading" if result_cache(task.id).is_file() else "unknown"
-        task.error = "提交中断，请核实图片任务后再重试" if task.status == "unknown" else ""
-        session.commit()
+        session.refresh(task)
+        # 工作线程可能已提交成功；取消不能把已保存结果降级为未知状态。
+        if task.status != "completed":
+            task.status = "downloading" if result_cache(task.id).is_file() else "unknown"
+            task.error = "提交中断，请核实图片任务后再重试" if task.status == "unknown" else ""
+            session.commit()
         raise
     except (httpx.HTTPError, ValueError, OSError, HTTPException):
         session.rollback()
@@ -510,10 +515,23 @@ def image_type(data: bytes) -> tuple[str, str]:
 
 
 async def save_task(task_id: UUID) -> None:
-    """从私有结果缓存保存全部图片；失败只允许重新保存，不再次生成。
+    """在线程池保存图片，等待取消清理结束，避免阻塞事件循环或遗留写入。
 
     Args:
-        task_id: 本地图片任务标识；使用行锁避免恢复进程和用户同时重复入库。
+        task_id: 已有结果缓存的本地任务；只保存结果，不重新请求生成。
+
+    Raises:
+        CancelledError: 任务取消；未提交的素材清理完毕后向调用方传播。
+    """
+    async with create_task_group() as group:
+        group.start_soon(to_thread.run_sync, _save_task_sync, task_id)
+
+
+def _save_task_sync(task_id: UUID) -> None:
+    """在同一工作线程持有会话与行锁，下载复用原异步校验逻辑。
+
+    同步文件操作不能强行中断；每张图片及提交前检查取消，确保回滚时
+    不会再有后台线程写入文件。提交成功后即使取消也保留完整结果。
     """
     with SessionLocal() as session:
         task = session.scalar(
@@ -525,15 +543,17 @@ async def save_task(task_id: UUID) -> None:
             return
         paths: list[Path] = []
         try:
+            from_thread.check_cancelled()
             rows = json.loads(result_cache(task.id).read_text(encoding="utf-8"))
             ids = []
             for index, row in enumerate(rows):
+                from_thread.check_cancelled()
                 if row.get("b64_json"):
                     if len(row["b64_json"]) > MAX_IMAGE_BYTES * 4 // 3 + 4:
                         raise ValueError("图片超过大小限制")
                     data = base64.b64decode(row["b64_json"], validate=True)
                 else:
-                    data = await public_image(row["url"])
+                    data = from_thread.run(public_image, row["url"])
                 if not data or len(data) > MAX_IMAGE_BYTES:
                     raise ValueError("图片为空或超过大小限制")
                 mime, _ = image_type(data)
@@ -555,15 +575,16 @@ async def save_task(task_id: UUID) -> None:
                 session.flush()
                 session.add(ProjectAsset(project_id=task.project_id, asset_id=asset_id))
                 ids.append(str(asset_id))
+            from_thread.check_cancelled()
             task.asset_ids = ids
             task.status = "completed"
             task.error = ""
             session.commit()
-        except asyncio.CancelledError:
+        except (asyncio.CancelledError, FutureCancelledError):
             session.rollback()
             for path in paths:
                 path.unlink(missing_ok=True)
-            raise
+            raise asyncio.CancelledError from None
         except (httpx.HTTPError, ValueError, OSError, binascii.Error, SQLAlchemyError):
             session.rollback()
             for path in paths:

@@ -24,6 +24,7 @@ from fastapi.responses import StreamingResponse
 from jwt import InvalidTokenError, decode
 from pydantic import TypeAdapter
 from sqlalchemy import select
+from sqlalchemy.orm import load_only
 
 from genesis_api.agent.capabilities import agent_capabilities
 from genesis_api.agent.contracts import AgentActionConfirmation
@@ -43,6 +44,7 @@ from genesis_api.ai.schemas import (
     AiChatRequest,
     AiChatRunCreated,
     AiChatRunSnapshot,
+    AiChatRunState,
     AiContext,
     AiConversationDelete,
     AiConversationDeleteResult,
@@ -51,6 +53,8 @@ from genesis_api.ai.schemas import (
     AiConversationSummary,
 )
 from genesis_api.api.dependencies import CurrentUserDependency, SessionDependency
+from genesis_api.billing.models import BillingOperation
+from genesis_api.billing.service import operation_data
 from genesis_api.blog.agent.context import build_blog_agent_context
 from genesis_api.core.config import Settings, get_settings
 from genesis_api.database.session import SessionLocal
@@ -60,6 +64,7 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
 logger = logging.getLogger(__name__)
 ConversationSurface = Literal["studio", "media"]
+_event_adapter: TypeAdapter[Event] = TypeAdapter(Event)
 
 
 def _check_conversation_access(user: User, surface: ConversationSurface) -> None:
@@ -263,9 +268,65 @@ def _load_snapshot(
         )
 
 
-def _load_events(run_id: UUID, user_id: UUID, after: int) -> list[tuple[int, BaseEvent]]:
-    """只读取归属当前用户的公开事件；每批有界，避免长对话占满订阅内存。"""
+def _load_stream_batch(
+    run_id: UUID, user_id: UUID, after: int
+) -> tuple[AiChatRunState | None, list[tuple[int, BaseEvent]]]:
+    """在同一会话读取轻量状态与有界事件，省去全文读取及单独的账务查询。
+
+    Args:
+        run_id: 已由路由校验的任务标识，轮询时仍检查归属。
+        user_id: 当前登录用户，不接受事件游标替代鉴权。
+        after: 已重放的最后一个事件序号；首次订阅从零开始。
+
+    Returns:
+        当前状态与最多 512 条公开事件；任务不存在或无权读取时返回空。
+        先查状态再查事件，避免终态已可见时漏掉同事务提交的末尾事件。
+    """
     with SessionLocal() as session:
+        row = session.execute(
+            select(AiChatRun, BillingOperation)
+            .outerjoin(BillingOperation, BillingOperation.source_id == AiChatRun.id)
+            .where(AiChatRun.id == run_id, AiChatRun.user_id == user_id)
+            .options(
+                load_only(
+                    AiChatRun.id,
+                    AiChatRun.conversation_id,
+                    AiChatRun.status,
+                    AiChatRun.sequence,
+                    AiChatRun.error,
+                    AiChatRun.generation_metrics,
+                    AiChatRun.proposals,
+                    raiseload=True,
+                ),
+                load_only(
+                    BillingOperation.id,
+                    BillingOperation.kind,
+                    BillingOperation.provider,
+                    BillingOperation.model,
+                    BillingOperation.mode,
+                    BillingOperation.status,
+                    BillingOperation.reserved,
+                    BillingOperation.charged,
+                    BillingOperation.cost,
+                    BillingOperation.note,
+                    BillingOperation.created_at,
+                    raiseload=True,
+                ),
+            )
+        ).one_or_none()
+        if row is None:
+            return None, []
+        run, operation = row
+        state = AiChatRunState(
+            id=run.id,
+            conversation_id=run.conversation_id,
+            status=run.status,
+            sequence=run.sequence,
+            error=run.error,
+            metrics=run.generation_metrics,
+            proposals=run.proposals or [],
+            billing=operation_data(operation) if operation is not None else None,
+        )
         rows = session.scalars(
             select(AiChatRunEvent)
             .join(AiChatRun)
@@ -277,8 +338,7 @@ def _load_events(run_id: UUID, user_id: UUID, after: int) -> list[tuple[int, Bas
             .order_by(AiChatRunEvent.id)
             .limit(512)
         ).all()
-        adapter: TypeAdapter[Event] = TypeAdapter(Event)
-        return [(row.id, adapter.validate_python(row.payload)) for row in rows]
+        return state, [(row.id, _event_adapter.validate_python(row.payload)) for row in rows]
 
 
 def _stream_response(run_id: UUID, user_id: UUID, request: Request) -> StreamingResponse:
@@ -307,7 +367,7 @@ def _stream_response(run_id: UUID, user_id: UUID, request: Request) -> Streaming
         previous_state: dict[str, object] | None = None
 
         while True:
-            snapshot = await asyncio.to_thread(_load_snapshot, run_id, user_id)
+            snapshot, records = await asyncio.to_thread(_load_stream_batch, run_id, user_id, cursor)
             if snapshot is None:
                 yield str(
                     encoder.encode(
@@ -318,7 +378,6 @@ def _stream_response(run_id: UUID, user_id: UUID, request: Request) -> Streaming
                     )
                 )
                 return
-            records = await asyncio.to_thread(_load_events, run_id, user_id, cursor)
             for event_id, event in records:
                 cursor = event_id
                 if event.type in (EventType.RUN_FINISHED, EventType.RUN_ERROR):
@@ -327,6 +386,8 @@ def _stream_response(run_id: UUID, user_id: UUID, request: Request) -> Streaming
                 started = started or event.type == EventType.RUN_STARTED
                 yield str(encoder.encode(event))
             if len(records) == 512:
+                if await request.is_disconnected():
+                    return
                 continue
             finished = snapshot.status in (AiChatRunStatus.COMPLETED, AiChatRunStatus.FAILED)
             thread_id = str(snapshot.conversation_id or run_id)

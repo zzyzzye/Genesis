@@ -16,13 +16,13 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from agent_events import public_text
 from genesis_api.agent.runtime import EmbeddedAgentRuntime
 from genesis_api.ai.ag_ui import legacy_snapshot
-from genesis_api.ai.models import AiChatRunEvent
+from genesis_api.ai.models import AiChatRun, AiChatRunEvent
 from genesis_api.ai.runs import AiChatRunManager, create_ai_chat_run
 from genesis_api.ai.schemas import (
     AiChatRequest,
@@ -32,6 +32,7 @@ from genesis_api.ai.schemas import (
 )
 from genesis_api.ai.service import AgentService
 from genesis_api.api.routes import ai as ai_route
+from genesis_api.billing.models import BillingOperation
 from genesis_api.core.config import Settings
 from genesis_api.database.base import Base
 from genesis_api.identity.models import User, UserRole
@@ -176,7 +177,7 @@ async def test_event_journal_replays_official_events_and_keeps_owner_boundary(
         assert journal and journal[0].payload["type"] == "RUN_STARTED"
         if not fail_final_commit:
             assert journal[-1].payload["type"] == "RUN_FINISHED"
-    assert ai_route._load_events(run.id, uuid4(), 0) == []
+    assert ai_route._load_stream_batch(run.id, uuid4(), 0) == (None, [])
     assert ai_route._load_snapshot(run.id, uuid4()) is None
     snapshot = ai_route._load_snapshot(run.id, actor)
     assert snapshot is not None and snapshot.content == "公开正文"
@@ -202,6 +203,111 @@ async def test_event_journal_replays_official_events_and_keeps_owner_boundary(
         replayed.append(events)
     assert replayed[0] == replayed[1]
     engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_stream_batches_bound_queries_and_replay_without_loading_full_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """长输出轮询只查两次，不加载全文；分页、重连和跨用户隔离仍然有效。"""
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'stream-batches.db'}")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker[Session](bind=engine, expire_on_commit=False)
+    actor, run_id = uuid4(), uuid4()
+    start = RunStartedEvent(type=EventType.RUN_STARTED, thread_id=str(run_id), run_id=str(run_id))
+    finish = RunFinishedEvent(
+        type=EventType.RUN_FINISHED, thread_id=str(run_id), run_id=str(run_id)
+    )
+    with factory() as session:
+        session.add(
+            User(id=actor, handle="batch-owner", display_name="合成账户", role=UserRole.OWNER)
+        )
+        session.add(
+            AiChatRun(
+                id=run_id,
+                user_id=actor,
+                surface="studio",
+                provider="openai",
+                status="completed",
+                content="长输出" * 100_000,
+                request_payload={"messages": ["合成请求" * 1000]},
+                tool_calls=[],
+                sequence=100,
+            )
+        )
+        session.add(
+            BillingOperation(
+                user_id=actor,
+                source_id=run_id,
+                kind="agent",
+                provider="openai",
+                model="synthetic",
+                mode="free",
+                status="settled",
+                fingerprint="synthetic",
+            )
+        )
+        session.flush()
+        session.add_all(
+            AiChatRunEvent(run_id=run_id, payload=entry)
+            for entry in [
+                start.model_dump(mode="json", by_alias=True),
+                *[
+                    {"type": "TEXT_MESSAGE_CONTENT", "messageId": "answer", "delta": str(index)}
+                    for index in range(513)
+                ],
+                finish.model_dump(mode="json", by_alias=True),
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(ai_route, "SessionLocal", factory)
+    statements: list[str] = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def capture_statement(
+        _connection: Any, _cursor: Any, statement: str, _parameters: Any, _context: Any, _many: bool
+    ) -> None:
+        statements.append(statement)
+
+    try:
+        state, first = ai_route._load_stream_batch(run_id, actor, 0)
+        assert state is not None and state.status == "completed"
+        assert state.billing is not None and state.billing["status"] == "settled"
+        assert len(first) == 512 and len(statements) == 2
+        assert all(
+            field not in statements[0]
+            for field in ("ai_chat_runs.content", "request_payload", "tool_calls", "policy")
+        )
+        statements.clear()
+        _, tail = ai_route._load_stream_batch(run_id, actor, first[-1][0])
+        assert len(tail) == 3 and len(statements) == 2
+        assert tail[-1][1].type == EventType.RUN_FINISHED
+        statements.clear()
+        assert ai_route._load_stream_batch(run_id, uuid4(), 0) == (None, [])
+        assert len(statements) == 1
+
+        class BrowserRequest:
+            def __init__(self, disconnected: bool = False) -> None:
+                self.disconnected = disconnected
+
+            async def is_disconnected(self) -> bool:
+                return self.disconnected
+
+        for _ in range(2):
+            statements.clear()
+            response = ai_route._stream_response(run_id, actor, cast(Request, BrowserRequest()))
+            body = "".join([str(part) async for part in response.body_iterator])
+            assert body.count('"type":"TEXT_MESSAGE_CONTENT"') == 513
+            assert body.count('"type":"RUN_FINISHED"') == 1
+            assert body.index('"status":"settled"') < body.index('"type":"RUN_FINISHED"')
+            assert len(statements) == 4
+        statements.clear()
+        response = ai_route._stream_response(run_id, actor, cast(Request, BrowserRequest(True)))
+        body = "".join([str(part) async for part in response.body_iterator])
+        assert '"type":"RUN_FINISHED"' not in body
+        assert len(statements) == 2
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.anyio
@@ -264,8 +370,7 @@ async def test_subscription_missing_disconnect_and_heartbeat(
     run_id, actor = uuid4(), uuid4()
     snapshot = AiChatRunSnapshot(id=run_id, status="running", content="", sequence=0)
     snapshots = iter([None if missing else snapshot, None])
-    monkeypatch.setattr(ai_route, "_load_snapshot", lambda *_: next(snapshots))
-    monkeypatch.setattr(ai_route, "_load_events", lambda *_: [])
+    monkeypatch.setattr(ai_route, "_load_stream_batch", lambda *_: (next(snapshots), []))
     moments = iter([0, 11])
     monkeypatch.setattr(ai_route, "monotonic", lambda: next(moments))
 
@@ -293,15 +398,14 @@ async def test_terminal_waits_for_final_business_state(
     running = AiChatRunSnapshot(id=run_id, status="running", content="", sequence=0)
     finished = running.model_copy(update={"status": type(running.status).COMPLETED})
     snapshots = iter([running, finished])
-    monkeypatch.setattr(ai_route, "_load_snapshot", lambda *_: next(snapshots))
     records = [
         (1, RunStartedEvent(type=EventType.RUN_STARTED, thread_id="thread", run_id=str(run_id))),
         (2, RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id="thread", run_id=str(run_id))),
     ]
     monkeypatch.setattr(
         ai_route,
-        "_load_events",
-        lambda _r, _u, after: records if not after else [],
+        "_load_stream_batch",
+        lambda _r, _u, after: (next(snapshots), records if not after else []),
     )
 
     class BrowserRequest:

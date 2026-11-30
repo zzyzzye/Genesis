@@ -214,7 +214,20 @@ class AiConversationDetail(AiConversationSummary):
     messages: list[AiConversationMessage]
 
 
-class AiChatRunSnapshot(BaseModel):
+class AiChatRunState(BaseModel):
+    """流式订阅所需的轻量状态；正文与工具记录通过事件日志重放。"""
+
+    id: UUID
+    conversation_id: UUID | None = None
+    billing: dict[str, object] | None = None
+    status: AiChatRunStatus
+    sequence: int
+    error: str | None = None
+    metrics: AiGenerationMetrics | None = None
+    proposals: list[AgentActionProposal] = Field(default_factory=list)
+
+
+class AiChatRunSnapshot(AiChatRunState):
     """正文与工具调用的完整展示快照，供 SSE 续传及历史恢复。
 
     Attributes:
@@ -225,15 +238,7 @@ class AiChatRunSnapshot(BaseModel):
         error: 失败时展示的错误说明，正常情况下为 None。
     """
 
-    id: UUID
-    conversation_id: UUID | None = None
-    billing: dict[str, object] | None = None
-    status: AiChatRunStatus
     content: str
-    sequence: int
-    error: str | None = None
-    metrics: AiGenerationMetrics | None = None
-    proposals: list[AgentActionProposal] = Field(default_factory=list)
     tool_calls: list[AgentToolCall] = Field(default_factory=list)
     # 仅供旧任务构建静态兼容快照，不改变现有 JSON 任务接口。
     history: list[AiConversationMessage] = Field(default_factory=list, exclude=True)

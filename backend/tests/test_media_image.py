@@ -7,6 +7,8 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
+from threading import Event, get_ident
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -1377,6 +1379,138 @@ async def test_partial_results_roll_back_and_preserve_cache(fixture: ImageFixtur
     assert not state.session.scalars(select(MediaAsset)).all()
     assert image.result_cache(UUID(task["id"])).exists()
     assert list(service.STORAGE_ROOT.iterdir()) == [image.result_cache(UUID(task["id"]))]
+
+
+def cached_task(state: ImageFixture, rows: list[dict[str, str]]) -> UUID:
+    """构造已返回结果的合成任务，独立验证保存而不调用供应商。"""
+    owner_id = state.session.scalar(select(User.id))
+    assert owner_id is not None
+    task = ImageGeneration(
+        id=uuid4(),
+        owner_id=owner_id,
+        project_id=UUID(state.project_id),
+        node_id=UUID(state.node_id),
+        snapshot={},
+        status="downloading",
+    )
+    state.session.add(task)
+    state.session.commit()
+    image.result_cache(task.id).write_text(json.dumps(rows), encoding="utf-8")
+    return task.id
+
+
+@pytest.mark.anyio
+async def test_image_save_does_not_block_loop_and_cancellation_waits_for_cleanup(
+    fixture: ImageFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """磁盘写入暂停时事件循环仍可运行；取消必须等待写入结束再清理。"""
+    task_id = cached_task(fixture, [{"b64_json": base64.b64encode(PNG).decode()}])
+    loop_thread = get_ident()
+    started, release = Event(), Event()
+    original_write = Path.write_bytes
+    worker_threads: list[int] = []
+
+    def slow_write(path: Path, data: Any) -> int:
+        worker_threads.append(get_ident())
+        started.set()
+        assert release.wait(timeout=5), "磁盘写入阻塞了事件循环"
+        return original_write(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", slow_write)
+    saving = asyncio.create_task(image.save_task(task_id))
+    try:
+        assert await asyncio.to_thread(started.wait, 3)
+        assert worker_threads and loop_thread not in worker_threads
+        saving.cancel()
+        await asyncio.sleep(0.02)
+        assert not saving.done()
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(saving, 3)
+    fixture.session.expire_all()
+    task = fixture.session.get(ImageGeneration, task_id)
+    assert task is not None and task.status == "downloading"
+    assert not fixture.session.scalars(select(MediaAsset)).all()
+    assert not fixture.session.scalars(select(ProjectAsset)).all()
+    assert list(service.STORAGE_ROOT.iterdir()) == [image.result_cache(task_id)]
+    monkeypatch.setattr(Path, "write_bytes", original_write)
+    await image.save_task(task_id)
+    fixture.session.refresh(task)
+    assert task.status == "completed" and len(task.asset_ids) == 1
+    assert not image.result_cache(task_id).exists()
+    assert not fixture.requests
+
+
+@pytest.mark.anyio
+async def test_cancelled_image_download_rolls_back_partial_files(
+    fixture: ImageFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """取消第二张图片下载时清理首张素材，保留缓存供恢复且不重新生成。"""
+    task_id = cached_task(
+        fixture,
+        [
+            {"b64_json": base64.b64encode(PNG).decode()},
+            {"url": "https://images.example.test/a.png"},
+        ],
+    )
+    downloading = asyncio.Event()
+    stopped = asyncio.Event()
+
+    async def slow_download(_url: str) -> bytes:
+        downloading.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+        return PNG
+
+    monkeypatch.setattr(image, "public_image", slow_download)
+    saving = asyncio.create_task(image.save_task(task_id))
+    try:
+        await asyncio.wait_for(downloading.wait(), 3)
+    finally:
+        saving.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(saving, 3)
+    assert stopped.is_set()
+    fixture.session.expire_all()
+    task = fixture.session.get(ImageGeneration, task_id)
+    assert task is not None and task.status == "downloading"
+    assert not fixture.session.scalars(select(MediaAsset)).all()
+    assert list(service.STORAGE_ROOT.iterdir()) == [image.result_cache(task_id)]
+
+
+@pytest.mark.anyio
+async def test_cancel_after_image_commit_keeps_completed_result(
+    fixture: ImageFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """提交成功后、缓存清理期间取消，不把已完成任务降级为未知结果。"""
+    committed, release = Event(), Event()
+    original_unlink = Path.unlink
+
+    def slow_cleanup(path: Path, missing_ok: bool = False) -> None:
+        committed.set()
+        assert release.wait(timeout=5), "缓存清理阻塞了事件循环"
+        original_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", slow_cleanup)
+    submitting = asyncio.create_task(submit(fixture))
+    try:
+        assert await asyncio.to_thread(committed.wait, 3)
+        submitting.cancel()
+        await asyncio.sleep(0.02)
+        assert not submitting.done()
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(submitting, 3)
+    task = await latest(fixture)
+    assert task["status"] == "completed"
+    assert len(task["asset_ids"]) == 1
+    assert (service.STORAGE_ROOT / task["asset_ids"][0]).read_bytes() == PNG
+    assert not image.result_cache(UUID(task["id"])).exists()
+    assert len([request for request in fixture.requests if request.method == "POST"]) == 1
 
 
 @pytest.mark.anyio

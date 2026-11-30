@@ -769,7 +769,6 @@ async def test_stream_response_replays_snapshot_before_live_delta(
             ),
         ]
     )
-    monkeypatch.setattr(ai_route, "_load_snapshot", lambda *_: next(snapshots))
     records = iter(
         [
             [
@@ -828,7 +827,7 @@ async def test_stream_response_replays_snapshot_before_live_delta(
             ],
         ]
     )
-    monkeypatch.setattr(ai_route, "_load_events", lambda *_: next(records))
+    monkeypatch.setattr(ai_route, "_load_stream_batch", lambda *_: (next(snapshots), next(records)))
 
     class ConnectedRequest:
         async def is_disconnected(self) -> bool:
