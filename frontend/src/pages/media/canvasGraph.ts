@@ -19,21 +19,19 @@ export function indexCanvasReferences(nodes: Node[], edges: Document['edges'], a
   return { incoming, references }
 }
 
-const sameArray = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((item, index) => item === b[index])
 const shallowEqual = (a: Record<string, unknown>, b: Record<string, unknown>) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => a[key] === b[key])
 
 /** 复用未改变节点的 data 和 Flow 对象，使框架与 memo 节点跳过无关更新。 */
 export function createCanvasNodeReconciler<T extends {
   id: string; position: { x: number; y: number }; measured?: { width?: number; height?: number }
   handles?: unknown[]
-  data: Record<string, unknown> & { references: { node: Node; asset?: Asset }[]; referenceCandidates: Node[] }
+  data: Record<string, unknown> & { references: { node: Node; asset?: Asset }[] }
 }>() {
   let previous = new Map<string, T>()
   return (nodes: T[]): T[] => {
     const next = nodes.map(node => {
       const old = previous.get(node.id)
       if (!old) return node
-      if (sameArray(old.data.referenceCandidates, node.data.referenceCandidates)) node.data.referenceCandidates = old.data.referenceCandidates
       if (old.data.references.length === node.data.references.length && old.data.references.every((entry, index) => entry.node === node.data.references[index]?.node && entry.asset === node.data.references[index]?.asset)) node.data.references = old.data.references
       if (shallowEqual(old.data, node.data)) node.data = old.data
       if (old.position.x === node.position.x && old.position.y === node.position.y) node.position = old.position

@@ -1,11 +1,8 @@
 .media-editor .media-video-composer { position:relative; flex:0 0 auto; min-height:0; margin:0; padding:8px 16px 16px; border-radius:0; background:transparent; }
 .media-editor .media-video-composer textarea { min-height:180px; max-height:288px; field-sizing:content; flex:0 0 auto; margin:12px 0 16px; padding:0 2px; font-size:var(--media-node-font-size); line-height:1.65; }
 .media-video-composer-top { flex-wrap:wrap; }
-.media-video-composer-top>span { margin-right:auto; color:#aaa; }
-.media-node-reference-picker { margin-right:auto; }
 .media-video-composer-footer { flex-wrap:wrap; }
 .media-video-composer-footer input { width:60px; border:0; background:transparent; color:inherit; font-size:inherit; }
-.media-node-camera-options { display:flex; flex-wrap:wrap; gap:6px; padding-top:12px; }
 .media-node-references { display:grid; gap:6px; margin-top:10px; }
 .media-node-references>div { display:flex; align-items:center; gap:8px; font-size:var(--media-node-font-size); }
 .media-node-references span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
@@ -101,7 +98,7 @@
 .media-node-editor { --media-generation-toolbar:#1c1c1c; position:absolute; z-index:10; top:calc(100% + 14px); left:-16px; width:calc(100% + 32px); max-height:560px; overflow:auto; overscroll-behavior:contain; border-radius:14px; background:#252525; box-shadow:0 10px 30px #0004; cursor:default; }
 .media-editor .media-node-editor .media-node-editor-close { position:absolute; top:8px; right:8px; z-index:1; display:grid; place-items:center; min-height:28px; width:28px; padding:0; background:transparent; }
 .media-editor .media-node-editor .media-video-composer { padding-top:12px; }
-.media-node-editor .media-video-composer-top { padding-right:26px; }
+.media-node-editor .media-video-composer-top { margin:-12px -16px 0; padding:8px 44px 8px 16px; background:var(--media-generation-toolbar); }
 .media-editor .media-node-editor :is(button,select,input) { min-height:30px; color:var(--media-node-ink); background:var(--media-node-field); font-size:12px; }
 .media-editor .media-node-editor button { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
 .media-editor .media-node-editor button:hover,.media-editor .media-node-editor button:focus-visible,.media-editor .media-node-editor button[aria-expanded=true] { background:var(--media-node-hover); }
@@ -109,7 +106,6 @@
 .media-node-editor .media-video-composer-top { gap:4px; }
 .media-editor .media-node-editor .media-video-composer-top>button { min-height:32px; padding:4px 10px; background:transparent; color:var(--media-node-muted); }
 .media-editor .media-node-editor .media-video-composer-top>button:is(:hover,:focus-visible) { background:var(--media-node-hover); color:var(--media-node-ink); }
-.media-editor .media-node-editor .media-video-composer-top>button[aria-expanded=true] { background:var(--media-node-highlight-surface); color:var(--media-node-highlight); }
 .media-editor .media-node-editor .media-video-composer-footer>:is(button,select) { min-height:34px; }
 .media-node-editor .media-video-composer-footer { gap:8px; font-size:12px; }
 .media-node-editor .media-video-composer-footer small { font-size:11px; }
@@ -118,10 +114,6 @@
 .media-node-editor .media-node-references>div { gap:6px; font-size:12px; }
 .media-node-editor .media-node-references button { flex:none; min-height:25px; padding:2px 7px; }
 .media-node-editor .media-node-field-error { font-size:12px; }
-.media-node-reference-panel { padding-top:12px; font-size:12px; }
-.media-node-reference-panel p { margin:9px 0 0; color:#aaa; line-height:1.6; }
-.media-node-reference-picker { display:flex; align-items:center; gap:8px; }
-.media-editor .media-node-reference-panel select { max-width:100%; flex:1; }
 .media-node-generation-settings input { width:64px; padding:4px 8px; }
 .media-node-generation-settings p { font-size:12px; }
 .media-editor .media-node-palette { max-height:calc(100dvh - 100px); overflow:auto; border:0; border-radius:var(--media-node-popover-radius); background:var(--media-node-popover); color:var(--media-node-ink); }
@@ -204,11 +196,6 @@ body .cm-tooltip.cm-tooltip-autocomplete.media-prompt-completions>ul>li { paddin
 .media-node-references .media-reference-index { position:absolute; top:2px; left:2px; display:grid; place-items:center; min-width:16px; height:16px; padding:0 3px; box-sizing:border-box; border-radius:999px; background:#252525bd; color:#eee; font-size:10px; font-weight:500; line-height:1; flex:none; pointer-events:none; }
 .media-thumbnail-placeholder { display:grid; place-items:center; width:100%; height:100%; color:#aaa; }
 .media-editor .media-node-editor .media-preview.is-thumbnail .media-thumbnail-retry { display:grid; place-items:center; width:100%; height:100%; min-height:0; padding:0; border-radius:0; background:transparent; color:#bbb; }
-.media-reference-details { display:grid; gap:6px; padding-top:10px; }
-.media-reference-details>div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
-.media-reference-details span { flex:1 1 100px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--media-node-font-size); }
-.media-reference-details small { color:#aaa; font-size:12px; }
-.media-editor .media-node-editor .media-reference-details button { min-height:26px; padding:2px 7px; }
 
 /* 素材本身就是节点内容，名称和管理操作放在内容外侧。 */
 .media-editor .media-node--material { background:transparent; }
@@ -301,9 +288,6 @@ body .cm-tooltip.cm-tooltip-autocomplete.media-prompt-completions>ul>li { paddin
 .media-canvas-asset-picker .media-pagination { margin-top:20px; font-size:12px; }
 .media-editor .media-canvas-asset-picker .media-asset-actions button { width:100%; min-height:30px; margin-top:6px; font-size:12px; border-radius:6px; }
 .media-editor .media-video-composer textarea,.media-reference-prompt,.media-reference-prompt .cm-scroller { min-height:96px; }
-.media-node-camera-options { gap:4px; padding:8px 0; }
-.media-node-camera-options p { flex-basis:100%; margin:0 0 4px; font-size:11px; color:var(--media-node-muted); }
-.media-editor .media-node-editor .media-node-camera-options button { background:transparent; border-radius:6px; padding:4px 8px; font-size:12px; }
 @media(max-width:600px) { .media-canvas-asset-picker { padding:16px; }.media-canvas-asset-picker .media-library-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.media-canvas-asset-picker .media-preview { height:100px; } }
 
 .media-readonly-badge { position:absolute; z-index:12; top:24px; right:24px; padding:8px 12px; border-radius:8px; background:#262626; color:#bbb; font-size:12px; }

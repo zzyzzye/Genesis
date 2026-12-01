@@ -55,7 +55,6 @@ type CanvasNodeData = {
   asset?: Asset
   assetsLoading: boolean
   references: ReturnType<typeof incomingReferences>
-  referenceCandidates: Node[]
   onReferenceChange: (id: string, sourceId: string, connected: boolean) => void
   frame: VideoFrame
   zoom: number
@@ -248,9 +247,6 @@ function GenerationNodeComposer({ id, data }: { id: string; data: CanvasNodeData
   const isVideo = node.type === 'video'
   const fileInput = useRef<HTMLInputElement>(null)
   const referencePrompt = useRef<ReferencePromptHandle>(null)
-  const appendPromptToken = (token: string) => data.onTextChange(id, `${node.text}${node.text ? ' ' : ''}${token}`)
-  const [cameraOpen, setCameraOpen] = useState(false)
-  const [referencesOpen, setReferencesOpen] = useState(false)
   const [durationError, setDurationError] = useState('')
   const settings = node.generation ?? defaultGenerationSettings()
   const patchSettings = (patch: Partial<typeof settings>) => data.onPatch(id, { generation: { ...settings, ...patch } })
@@ -279,19 +275,11 @@ function GenerationNodeComposer({ id, data }: { id: string; data: CanvasNodeData
     {!isVideo && <label>数量<select aria-label="生成数量" value={settings.count} onChange={(event) => patchSettings({ count: Number(event.target.value) as typeof settings.count })}>{[1, 2, 4].map((count) => <option key={count} value={count}>{count} {isImage ? '张' : '个'}</option>)}</select></label>}
     {durationError && <p className="media-node-field-error" id={`duration-error-${id}`} aria-live="polite">{durationError}</p>}
   </GenerationParameters>
-  return <section className="media-video-composer nodrag nowheel nopan" aria-label={isImage ? '生图草稿' : isAudio ? '生音频草稿' : '镜头草稿'} onKeyDown={(event) => {
-    if (event.key !== 'Escape' || !(cameraOpen || referencesOpen)) return
-    event.stopPropagation()
-    setCameraOpen(false); setReferencesOpen(false)
-    event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus()
-  }}>
+  return <section className="media-video-composer nodrag nowheel nopan" aria-label={isImage ? '生图草稿' : isAudio ? '生音频草稿' : '镜头草稿'}>
       <div className="media-video-composer-top">
         <button type="button" onClick={() => fileInput.current?.click()}><Upload size={14} />上传</button>
         <button type="button" onClick={() => data.onOpenNodeAssets(id, isImage ? 'image' : isAudio ? 'audio' : 'video')}>作品素材</button>
-        <button type="button" aria-expanded={referencesOpen} onClick={() => { setReferencesOpen(!referencesOpen); setCameraOpen(false) }}>画布参考{data.references.length ? ` · ${data.references.length}` : ''}</button>
-        {isVideo && <button type="button" aria-expanded={cameraOpen} onClick={() => { setCameraOpen(!cameraOpen); setReferencesOpen(false) }}>镜头提示词</button>}
       </div>
-      {cameraOpen && <div className="media-node-camera-options" aria-label="镜头提示词"><p>将描述插入提示词，实际效果取决于视频模型。</p>{['固定镜头', '缓慢推近', '拉远镜头', '跟随拍摄', '镜头上摇', '镜头下摇', '环绕拍摄', '手持拍摄'].map((camera) => <button key={camera} type="button" onClick={() => { appendPromptToken(`运镜：${camera}。`); setCameraOpen(false) }}>{camera}</button>)}</div>}
       {data.references.length > 0 && <div className="media-node-references" aria-label="连入参考">{data.references.map(({ node: source, asset }, index) => {
         const name = source.name || asset?.name || source.text.slice(0, 40) || '空节点'
         return <div key={source.id} className="media-reference-item" role="group" aria-label={`参考 ${index + 1}：${name}`}>
@@ -302,17 +290,6 @@ function GenerationNodeComposer({ id, data }: { id: string; data: CanvasNodeData
           <button type="button" className="media-reference-remove" aria-label={`移除参考：${source.name || name}`} title="断开参考，保留素材节点" onClick={() => data.onReferenceChange(id, source.id, false)}><X size={12} /></button>
         </div>
       })}</div>}
-      {referencesOpen && <div className="media-node-reference-panel">
-        <label className="media-node-reference-picker"><span>添加参考</span><select aria-label="添加参考节点" value="" onChange={(event) => { if (event.target.value) data.onReferenceChange(id, event.target.value, true) }}><option value="">选择画布中的节点…</option>{data.referenceCandidates.map((source) => <option key={source.id} value={source.id}>{source.name || source.text.slice(0, 30) || '未命名节点'}</option>)}</select></label>
-        {data.references.length ? <div className="media-reference-details" aria-label="参考管理">{data.references.map(({ node: source, asset }, index) => <div key={source.id}>
-          <span title={source.name || asset?.name || source.text}>{index + 1} · {source.name || asset?.name || source.text.slice(0, 40) || '空节点'}</span>
-          <small>{source.asset_id && !asset ? (data.assetsLoading ? '加载中' : '素材不可用') : !asset && ['图片', '视频'].includes(promptReferenceKind({ node:source, asset }) ?? '') ? `${promptReferenceKind({ node:source, asset })}未就绪` : !asset && !source.text ? '请先补充内容' : '已连接'}</small>
-          {source.type === 'text' && (isVideo || isImage) && <button type="button" onClick={() => referencePrompt.current?.insertReference(source.id)}>引用文字</button>}
-          {isVideo && promptReferenceKind({ node:source, asset }) === '视频' && <button type="button" onClick={() => referencePrompt.current?.insertReference(source.id)}>引用视频</button>}
-          {source.type !== 'text' && source.text && <button type="button" onClick={() => appendPromptToken(source.text)}>引用文字</button>}
-          <button type="button" aria-label={`断开参考：${source.name || asset?.name || '节点'}`} onClick={() => data.onReferenceChange(id, source.id, false)}>断开</button>
-        </div>)}</div> : <p>选择上游节点，或从它的连接点拖线到当前节点。</p>}
-      </div>}
       <input ref={fileInput} className="media-video-file-input" type="file" accept={isImage ? 'image/jpeg,image/png,image/webp,image/gif,image/avif' : isAudio ? 'audio/mpeg,audio/mp4,audio/wav,audio/x-wav,audio/ogg,audio/flac,audio/webm,audio/aac' : 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,video/x-matroska'} aria-label={`导入${nodeTypeLabel(node.type)}${isImage || isVideo ? '参考' : '预览'}素材`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void data.onUploadNodeAsset(id, isAudio ? 'audio' : isVideo && file.type.startsWith('video/') ? 'video' : 'image', file); event.target.value = '' }} />
       {(isVideo || isImage) && (promptRefs.length > 0 || node.text.includes('](ref:')) ? <ReferencePrompt ref={referencePrompt} value={node.text} references={promptRefs} label={isImage ? "图片提示词" : "镜头描述"} onFocus={data.onInteractionStart} onBlur={data.onInteractionEnd} onChange={(text) => data.onTextChange(id, text)} /> : <textarea className="resize-none" aria-label={isImage ? '图片提示词' : isAudio ? '音频提示词' : '镜头描述'} value={node.text} placeholder={isImage ? '描述想要生成的图片内容，连入图片或文字后可用 @ 引用' : isAudio ? '描述声音、音乐风格或环境氛围，可引用画布素材' : '描述画面、人物动作与声音，连入图片、视频或文字后可用 @ 引用'} maxLength={20000} onFocus={data.onInteractionStart} onBlur={data.onInteractionEnd} onChange={(event) => data.onTextChange(id, event.target.value)} />}
       {isVideo ? <VideoGeneration projectId={data.projectId} node={{ ...node, generation: { ...settings, mode: videoMode } }} controls={<>{modeControl}{parameterControl}</>} referenceCount={usedReferences.filter((item) => item.asset).length} referencesPending={usedReferences.some(item => !item.asset && (Boolean(item.node.asset_id) || ["image", "image_generation", "video", "video_asset", "audio", "audio_generation"].includes(item.node.type)))} referenceError={missingMention ? "提示词中的参考引用已断开，请重新连线或删除该引用。" : undefined} onPatch={(patch) => data.onPatch(id, patch)} onSave={data.onSave} onTask={data.onGenerationTask} /> : isImage ? <ImageGeneration projectId={data.projectId} node={node} controls={parameterControl} referenceCount={usedImages.length} referencesPending={usedImages.some(({ asset }) => !asset)} referenceError={missingMention ? "提示词中的参考引用已断开，请重新连线或删除该引用。" : undefined} onPatch={(patch) => data.onPatch(id, patch)} onSave={data.onSave} onTask={data.onGenerationTask} /> : <div className="media-video-composer-footer">{modeControl}{parameterControl}</div>}
@@ -682,7 +659,6 @@ export function ProjectCanvas({ projectId, userId, onAgentNodeChange, onAgentCan
       asset: assets[node.asset_id ?? ''],
       assetsLoading,
       references: referenceIndex.references.get(node.id) ?? [],
-      referenceCandidates: selected.length === 1 && selected[0] === node.id && !nodeMenu && !contextMenu ? documentNodes.filter(source => source.id !== node.id && source.type !== 'group' && !referenceIndex.incoming.get(node.id)?.has(source.id)) : [],
       onReferenceChange: changeReference,
       frame: documentFrame,
       zoom: documentViewport.zoom,

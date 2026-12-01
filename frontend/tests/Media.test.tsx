@@ -18,6 +18,21 @@ import { startCompletion } from '@codemirror/autocomplete'
 const note = { id: 'b3e3d0d5-2494-47e0-9fb9-e661a1384cb0', type: 'note' as const, asset_id: null, text: '镜头一', x: 10, y: 20, width: 250, height: 180 }
 const canvasActions = { save: () => Promise.resolve(), getDocument: emptyDocument, attachImageTask: () => Promise.resolve() }
 
+function connectHandles(sourceId: string, targetId: string) {
+  const source = screen.getByTestId(`rf__node-${sourceId}`).querySelector('.source')!
+  const target = screen.getByTestId(`rf__node-${targetId}`).querySelector('.target')!
+  // jsdom 没有坐标命中检测，补齐浏览器能力后仍走 React Flow 原生连线。
+  const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+  Object.defineProperty(document, 'elementFromPoint', { configurable:true, value:() => target })
+  try {
+    fireEvent.click(source)
+    fireEvent.click(target)
+  } finally {
+    if (original) Object.defineProperty(document, 'elementFromPoint', original)
+    else Reflect.deleteProperty(document, 'elementFromPoint')
+  }
+}
+
 // 视频任务协议在独立测试覆盖；这些用例聚焦画布与素材操作。
 vi.mock('../src/pages/media/VideoGeneration', () => ({ VideoGeneration: ({ controls }: { controls: import('react').ReactNode }) => controls, ImageGeneration: ({ controls }: { controls: import('react').ReactNode }) => controls }))
 
@@ -123,8 +138,7 @@ describe('作品画布', () => {
     expect(plainInput.tagName).toBe('TEXTAREA')
     fireEvent.change(plainInput, { target:{ value:'@' } })
     expect(screen.queryByRole('option', { name:/画布人物.png/ })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name:'画布参考' }))
-    fireEvent.change(screen.getByRole('combobox', { name:'添加参考节点' }), { target:{ value:source.id } })
+    connectHandles(source.id, target.id)
     const textbox = screen.getByRole('textbox', { name:label })
     const editor = EditorView.findFromDOM(textbox)!
     fireEvent.focus(textbox)
@@ -170,10 +184,9 @@ describe('作品画布', () => {
     render(<MemoryRouter><ProjectCanvas projectId="project" userId="user" onAgentNodeChange={change} /></MemoryRouter>)
     fireEvent.click(await screen.findByTestId(`rf__node-${target.id}`))
     await waitFor(()=>expect(change).toHaveBeenLastCalledWith(expect.objectContaining({id:target.id,mode:'text'})))
-    fireEvent.click(screen.getByRole('button',{name:'画布参考'}))
-    fireEvent.change(screen.getByRole('combobox',{name:'添加参考节点'}),{target:{value:source.id}})
+    connectHandles(source.id, target.id)
     await waitFor(()=>expect(change).toHaveBeenLastCalledWith(expect.objectContaining({mode:'reference'})))
-    fireEvent.click(screen.getByRole('button',{name:'断开参考：图片节点 1'}))
+    fireEvent.click(screen.getByRole('button',{name:'移除参考：图片节点 1'}))
     await waitFor(()=>expect(change).toHaveBeenLastCalledWith(expect.objectContaining({mode:'text'})))
     fireEvent.click(screen.getByRole('button',{name:'撤销'}))
     await waitFor(()=>expect(change).toHaveBeenLastCalledWith(expect.objectContaining({mode:'reference'})))
@@ -181,7 +194,7 @@ describe('作品画布', () => {
   it('连入文字可以引用；错误时长保留原值，整数编辑可保存并撤销', async () => {
     vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1 })
     const video = { ...note, id: crypto.randomUUID(), type: 'video' as const, text: '', duration_seconds: 8, width: 480, height: 312 }
-    const document: Document = { ...emptyDocument(), nodes: [note, video], edges: [{ id: crypto.randomUUID(), source: note.id, target: video.id }] }
+    const document: Document = { ...emptyDocument(), nodes: [{ ...note, type:'text', name:'镜头文字' }, video], edges: [{ id: crypto.randomUUID(), source: note.id, target: video.id }] }
     vi.spyOn(media, 'api').mockImplementation((path) => Promise.resolve(path.endsWith('/canvas') ? { version: 0, document } : path.includes('/assets') ? { items: [], total: 0 } : { id: 'project', name: '测试作品', version: 0 }))
     render(<MemoryRouter><ProjectCanvas projectId="project" userId="user" /></MemoryRouter>)
     const videoNode = await screen.findByTestId(`rf__node-${video.id}`)
@@ -191,13 +204,12 @@ describe('作品画布', () => {
     expect(window.document.querySelector('.react-flow__viewport')?.getAttribute('style')).toBe(viewport)
     expect(videoNode).toContainElement(await screen.findByRole('region', { name: '生视频节点 1编辑面板' }))
     expect(screen.queryByRole('button', { name: '引用文字' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '画布参考 · 1' }))
-    fireEvent.click(screen.getByRole('button', { name: '引用文字' }))
-    expect(screen.getByRole('textbox', { name: '镜头描述' })).toHaveValue('镜头一')
-    fireEvent.click(screen.getByRole('button', { name: '断开参考：便签 1' }))
-    expect(screen.queryByRole('button', { name: '引用文字' })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByRole('combobox', { name: '添加参考节点' }), { target: { value: note.id } })
-    expect(screen.getByRole('button', { name: '引用文字' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '引用参考：镜头文字' }))
+    expect(screen.getByRole('textbox', { name: '镜头描述' })).toHaveTextContent('镜头文字')
+    fireEvent.click(screen.getByRole('button', { name: '移除参考：镜头文字' }))
+    expect(screen.getByRole('textbox', { name: '镜头描述' })).toHaveTextContent('已断开文字')
+    connectHandles(note.id, video.id)
+    expect(screen.getByRole('button', { name: '引用参考：镜头文字' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '生成参数' }))
     expect(window.document.querySelector('.react-flow__viewport')?.getAttribute('style')).toBe(viewport)
     const duration = screen.getByRole('spinbutton', { name: '镜头时长' })
@@ -297,9 +309,8 @@ describe('作品画布', () => {
     fireEvent.change(screen.getByRole('textbox', { name: '音频提示词' }), { target: { value: '细雨、远处车流与低沉钢琴' } })
     expect(screen.queryByRole('button', { name: '运镜' })).not.toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: '参考模式' })).toHaveTextContent('文生音频')
-    fireEvent.click(screen.getByRole('button', { name: '画布参考' }))
     const draft = JSON.parse(localStorage.getItem('genesis-media-draft:user:project')!) as { document: Document }
-    fireEvent.change(screen.getByRole('combobox', { name: '添加参考节点' }), { target: { value: draft.document.nodes[0]!.id } })
+    connectHandles(draft.document.nodes[0]!.id, draft.document.nodes[1]!.id)
     fireEvent.click(screen.getByRole('button', { name: '生成参数' }))
     expect(screen.queryByRole('combobox', { name: '画面比例' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: '生成清晰度' })).not.toBeInTheDocument()
@@ -743,9 +754,9 @@ describe('作品画布', () => {
     fireEvent.change(screen.getByRole('textbox', { name: '生视频节点名称' }), { target: { value: '开场镜头' } })
     fireEvent.blur(screen.getByRole('textbox', { name: '生视频节点名称' }))
     fireEvent.change(screen.getByRole('textbox', { name: '镜头描述' }), { target: { value: '雨夜街道，缓慢推进' } })
-    fireEvent.click(screen.getByRole('button', { name: '镜头提示词' }))
-    fireEvent.click(screen.getByRole('button', { name: '缓慢推近' }))
-    expect(screen.getByRole('textbox', { name: '镜头描述' })).toHaveValue('雨夜街道，缓慢推进 运镜：缓慢推近。')
+    expect(screen.queryByRole('button', { name: '镜头提示词' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^画布参考/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '镜头描述' })).toHaveValue('雨夜街道，缓慢推进')
     fireEvent.click(screen.getByRole('button', { name: '生成参数' }))
     fireEvent.change(screen.getByRole('spinbutton', { name: '镜头时长' }), { target: { value: '10' } })
     fireEvent.blur(screen.getByRole('spinbutton', { name: '镜头时长' }))
@@ -761,7 +772,7 @@ describe('作品画布', () => {
     fireEvent.click(screen.getByRole('button', { name: '立即保存 / 重试' }))
     await waitFor(() => {
       const saved = request.mock.calls.find(([path, method]) => path === '/projects/project/canvas' && method === 'PUT')
-      expect(saved?.[2]).toMatchObject({ document: { nodes: [{ type: 'video', name: '开场镜头', text: '雨夜街道，缓慢推进 运镜：缓慢推近。', duration_seconds: 10, generation: { ratio: '9:16' } }] } })
+      expect(saved?.[2]).toMatchObject({ document: { nodes: [{ type: 'video', name: '开场镜头', text: '雨夜街道，缓慢推进', duration_seconds: 10, generation: { ratio: '9:16' } }] } })
     })
   })
   it('右键原位创建、节点菜单副本与撤销保留内容和连接', async () => {

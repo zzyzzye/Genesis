@@ -20,7 +20,7 @@ it('1000 节点、2000 条边只线性读取边，引用去重并保持原顺序
 it('移动单个节点只替换对应对象，未改动节点和 data 保持引用', () => {
   const reconcile = createCanvasNodeReconciler()
   const nodes = Array.from({ length: 1000 }, (_, index) => ({ ...node, id: String(index) }))
-  const build = () => nodes.map(source => ({ id: source.id, type: source.type, position: { x: source.x, y: source.y }, measured: { width: source.width, height: source.height }, handles: [], data: { source, references: [], referenceCandidates: [] } }))
+  const build = () => nodes.map(source => ({ id: source.id, type: source.type, position: { x: source.x, y: source.y }, measured: { width: source.width, height: source.height }, handles: [], data: { source, references: [] } }))
   const before = reconcile(build())
   nodes[25] = { ...nodes[25]!, x: 100 }
   const after = reconcile(build())
