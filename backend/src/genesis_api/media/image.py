@@ -31,6 +31,7 @@ from genesis_api.llm.catalog import model_catalog
 from genesis_api.media import gemini_image, image_protocols, service, xai_image
 from genesis_api.media.models import ImageGeneration, MediaAsset, ProjectAsset
 from genesis_api.media.prompt_references import (
+    VIDEO_MENTION,
     mentioned_image_nodes,
     resolve_image_mentions,
     resolve_text_mentions,
@@ -217,6 +218,8 @@ def prepare(task: ImageGeneration, document: CanvasDocument, session: Session) -
     )
     if node is None or not node.text.strip() or not node.generation.model:
         raise HTTPException(422, "请先保存生图节点，并填写提示词和选择模型")
+    if VIDEO_MENTION.search(node.text):
+        raise HTTPException(422, "生图暂不支持视频引用，请删除视频标签或改用生视频节点")
     node = image_protocols.prepare_node(node)
     ids: list[str] = []
     image_numbers: dict[UUID, int] = {}

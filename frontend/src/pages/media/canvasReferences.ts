@@ -11,9 +11,15 @@ export function incomingReferences(document: Pick<Document, 'nodes' | 'edges'>, 
   })
 }
 
-// 空图片节点也保留为待就绪参考，防止尚未生成时悄悄改成文生图。
+export function promptReferenceKind({ node, asset }: ReturnType<typeof incomingReferences>[number]): '图片' | '视频' | '文字' | null {
+  if (node.type === 'text') return '文字'
+  const kind = asset?.kind ?? (['image', 'image_generation'].includes(node.type) ? 'image' : ['video', 'video_asset'].includes(node.type) ? 'video' : null)
+  return kind === 'image' ? '图片' : kind === 'video' ? '视频' : null
+}
+
+// 按素材类型识别候选；尚未加载的视频不能误入图片菜单。
 export function imageReferences(references: ReturnType<typeof incomingReferences>) {
-  return references.filter(({ node, asset }) => asset ? asset.kind === 'image' : Boolean(node.asset_id) || node.type === 'image' || node.type === 'image_generation')
+  return references.filter(reference => promptReferenceKind(reference) === '图片')
 }
 
 export function connectReference(document: Document, source: string, target: string): Document {
@@ -44,11 +50,15 @@ export function syncReferenceModes(document: Document): Document {
 export const imageMentionToken = (nodeId: string) => `@[图片](ref:${nodeId})`
 export const imageMentionPattern = /@\[图片\]\(ref:([a-zA-Z0-9_-]+)\)/g
 export const textMentionToken = (nodeId: string) => `@[文字](ref:${nodeId})`
-export const promptMentionPattern = /@\[(图片|文字)\]\(ref:([a-zA-Z0-9_-]+)\)/g
+export const videoMentionToken = (nodeId: string) => `@[视频](ref:${nodeId})`
+export const promptMentionToken = (kind: '图片' | '视频' | '文字', nodeId: string) => `@[${kind}](ref:${nodeId})`
+export const promptMentionPattern = /@\[(图片|视频|文字)\]\(ref:([a-zA-Z0-9_-]+)\)/g
 
-export function promptReferences(references: ReturnType<typeof incomingReferences>) {
-  const images = imageReferences(references)
-  return references.filter(reference => reference.node.type === 'text' || images.includes(reference))
+export function promptReferences(references: ReturnType<typeof incomingReferences>, includeVideo = false) {
+  return references.filter(reference => {
+    const kind = promptReferenceKind(reference)
+    return kind === '文字' || kind === '图片' || includeVideo && kind === '视频'
+  })
 }
 
 export function imageReferenceNumbers(references: ReturnType<typeof incomingReferences>) {
@@ -61,7 +71,7 @@ export function imageReferenceNumbers(references: ReturnType<typeof incomingRefe
 }
 
 export function displayPrompt(text: string, references: ReturnType<typeof incomingReferences>) {
-  const names = new Map(promptReferences(references).map(({ node, asset }) => [`${node.type === 'text' ? '文字' : '图片'}:${node.id}`, node.name || asset?.name || '未命名参考']))
+  const names = new Map(promptReferences(references, true).map(reference => [`${promptReferenceKind(reference)}:${reference.node.id}`, reference.node.name || reference.asset?.name || '未命名参考']))
   return text.replace(promptMentionPattern, (_token, kind: string, id: string) => {
     return names.get(`${kind}:${id}`) ?? `已断开${kind}`
   })

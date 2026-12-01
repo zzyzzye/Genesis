@@ -135,7 +135,7 @@ function GenerationControls({ projectId, node, onPatch, onSave, onTask, onModelC
     </div>
     {catalog && !catalog.configured && <p>{noun}服务尚未配置，请先在服务端配置{noun} API Key。</p>}
     {catalog?.configured && !catalog.models.length && <p>暂无可用{noun}模型，可刷新重试。</p>}
-    {referencesPending && <p role="status">参考图片尚未就绪，请先生成或导入图片，或断开该参考。</p>}
+    {referencesPending && <p role="status">{isImage ? '参考图片尚未就绪，请先生成或导入图片，或断开该参考。' : '参考素材尚未就绪，请先生成或导入素材，或断开该参考。'}</p>}
     {referenceError && <p role="status">{referenceError}</p>}
     {!isImage && !referencesPending && !referenceError && referenceBlocked && catalog?.configured && model && <p>参考素材暂不可用：需先部署公网地址并启用素材访问。</p>}
     {task?.status === 'download_failed' && <button type="button" disabled={busy} onClick={() => {

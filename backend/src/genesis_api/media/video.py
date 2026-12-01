@@ -26,6 +26,7 @@ from genesis_api.media.prompt_references import (
     mentioned_image_nodes,
     resolve_image_mentions,
     resolve_text_mentions,
+    resolve_video_mentions,
 )
 from genesis_api.media.schemas import CanvasDocument
 
@@ -157,6 +158,8 @@ def build_payload(
     ids: list[str] = []
     image_numbers: dict[UUID, int] = {}
     image_assets: list[UUID] = []
+    video_numbers: dict[UUID, int] = {}
+    video_assets: list[UUID] = []
     connected = [
         sources[edge.source]
         for edge in document.edges
@@ -198,6 +201,8 @@ def build_payload(
             asset_id = source.asset_id
             if asset_id in image_assets:
                 image_numbers[source.id] = image_assets.index(asset_id) + 1
+            if asset_id in video_assets:
+                video_numbers[source.id] = video_assets.index(asset_id) + 1
             if str(asset_id) in ids:
                 continue
             asset = service.asset_for(session, task.owner_id, asset_id)
@@ -211,6 +216,9 @@ def build_payload(
             if asset.kind == "image":
                 image_assets.append(asset.id)
                 image_numbers[source.id] = len(image_assets)
+            elif asset.kind == "video":
+                video_assets.append(asset.id)
+                video_numbers[source.id] = len(video_assets)
             token = reference_token(task, asset.id, settings)
             references[asset.kind].append(
                 f"{settings.video_public_base_url.rstrip('/')}{settings.api_v1_prefix}"
@@ -227,7 +235,11 @@ def build_payload(
     payload: dict[str, object] = {
         "model": node.generation.model,
         "prompt": resolve_text_mentions(
-            resolve_image_mentions(node.text.strip(), image_numbers), document, node.id
+            resolve_video_mentions(
+                resolve_image_mentions(node.text.strip(), image_numbers), video_numbers
+            ),
+            document,
+            node.id,
         ),
         "duration": node.duration_seconds,
         "aspect_ratio": node.generation.ratio,

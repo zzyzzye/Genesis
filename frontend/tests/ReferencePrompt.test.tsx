@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view'
 import { createRef, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ReferencePrompt, type ReferencePromptHandle } from '../src/pages/media/ReferencePrompt'
-import { connectReference, displayPrompt, imageMentionToken, imageReferenceNumbers, incomingReferences, promptReferences, textMentionToken } from '../src/pages/media/canvasReferences'
+import { connectReference, displayPrompt, imageMentionToken, imageReferenceNumbers, incomingReferences, promptReferences, textMentionToken, videoMentionToken } from '../src/pages/media/canvasReferences'
 import { defaultGenerationSettings, emptyDocument, type Node } from '../src/pages/media/api'
 import * as media from '../src/pages/media/api'
 import { duplicateCanvasSelection } from '../src/pages/media/canvasOperations'
@@ -13,6 +13,40 @@ import { clearImageCache } from '../src/pages/media/imagePreview'
 afterEach(() => { cleanup(); clearImageCache(); vi.restoreAllMocks() })
 const source: Node = { id: '11111111-1111-4111-8111-111111111111', type: 'image', asset_id: 'asset', name: '生串上架', text: '', x: 0, y: 0, width: 360, height: 203 }
 const target: Node = { ...source, id: '22222222-2222-4222-8222-222222222222', type: 'video', asset_id: null, generation: defaultGenerationSettings() }
+
+it('视频进入生视频候选，键盘插入、改名和断线保留稳定标签且不请求图片预览', async () => {
+  const file = vi.spyOn(media, 'fileBlob')
+  const video = { ...source, type:'video_asset' as const, name:'运镜参考', asset_id:'clip' }
+  const asset: media.Asset = { id:'clip', name:'运镜参考', kind:'video', mime_type:'video/mp4', size:200, in_library:false }
+  const refs = [{ node:video, asset }]
+  expect(promptReferences(refs)).toEqual([])
+  expect(promptReferences([{ node:video, asset:undefined }])).toEqual([])
+  expect(promptReferences(refs, true)).toEqual(refs)
+  const change = vi.fn()
+  const props = { value:'@', label:'镜头描述', onChange:change, onFocus:() => {}, onBlur:() => {} }
+  const { rerender } = render(<ReferencePrompt {...props} references={promptReferences(refs, true)} />)
+  const editor = EditorView.findFromDOM(screen.getByRole('textbox', { name:'镜头描述' }))!
+  act(() => { editor.focus(); editor.dispatch({ selection:{ anchor:1 } }); startCompletion(editor) })
+  expect(await screen.findByRole('option')).toHaveTextContent('视频 · 已连接')
+  await waitFor(() => { act(() => { acceptCompletion(editor) }); expect(change).toHaveBeenLastCalledWith(`${videoMentionToken(video.id)} `) })
+  const value = `${videoMentionToken(video.id)} `
+  rerender(<ReferencePrompt {...props} value={value} references={[{ node:{ ...video, name:'新运镜参考' }, asset }]} />)
+  expect(screen.getByText('新运镜参考', { selector:'.media-prompt-mention' })).toBeInTheDocument()
+  expect(displayPrompt(value, refs)).toBe('运镜参考 ')
+  expect(file).not.toHaveBeenCalled()
+  rerender(<ReferencePrompt {...props} value={value} references={[]} />)
+  expect(screen.getByText('已断开视频', { selector:'.is-missing' })).toBeInTheDocument()
+  const document = connectReference({ ...emptyDocument(), nodes:[video, { ...target, text:value }] }, video.id, target.id)
+  const copied = duplicateCanvasSelection(document, [video.id, target.id])
+  expect(copied.document.nodes.find(node => node.id === copied.idMap.get(target.id))?.text).toBe(`${videoMentionToken(copied.idMap.get(video.id)!)} `)
+})
+
+it('视频尚未就绪仍可引用，并明确显示视频状态', async () => {
+  render(<ReferencePrompt value="@" references={[{ node:{ ...source, type:'video_asset', asset_id:null, name:'待生成镜头' }, asset:undefined }]} label="镜头描述" onChange={() => {}} onFocus={() => {}} onBlur={() => {}} />)
+  const editor = EditorView.findFromDOM(screen.getByRole('textbox', { name:'镜头描述' }))!
+  act(() => { editor.focus(); editor.dispatch({ selection:{ anchor:1 } }); startCompletion(editor) })
+  expect(await screen.findByRole('option')).toHaveTextContent('视频未就绪')
+})
 
 it.each(['镜头描述', '图片提示词'])('文字引用在%s保留稳定标签，改名更新且断线显示失效', async label => {
   const text = { ...source, type:'text' as const, asset_id:null, name:'人物设定', text:'白色衬衫' }

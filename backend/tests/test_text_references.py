@@ -91,6 +91,7 @@ def test_generation_resolves_latest_text_without_mutating_canvas(kind: str) -> N
         "empty",
         "nested",
         "image",
+        "video",
         "overflow",
     ],
 )
@@ -108,8 +109,9 @@ def test_invalid_text_reference_blocks_both_generation_paths(failure: str, kind:
         source.type = "note"
     elif failure == "empty":
         source.text = " \n "
-    elif failure in ("nested", "image"):
-        source.text = f"@[{'文字' if failure == 'nested' else '图片'}](ref:{target.id})"
+    elif failure in ("nested", "image", "video"):
+        kind_name = {"nested": "文字", "image": "图片", "video": "视频"}[failure]
+        source.text = f"@[{kind_name}](ref:{target.id})"
     else:
         source.text = "文" * 20000
     with Session() as session, pytest.raises(HTTPException) as caught:
