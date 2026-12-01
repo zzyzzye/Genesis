@@ -16,7 +16,11 @@
 .blog-hero-brand { --genesis-logo-size: 28px; --genesis-wordmark-size: 17px; position: absolute; top: 32px; left: clamp(24px, 4vw, 64px); }
 .blog-hero-quote { width: min(100% - 64px, 920px); margin: 0; text-align: center; }
 .blog-hero-quote blockquote { margin: 0; font-family: "Songti SC", "Noto Serif SC", "STSong", serif; font-size: clamp(28px, 3.2vw, 46px); font-weight: 500; line-height: 1.7; letter-spacing: .035em; overflow-wrap: anywhere; text-wrap: balance; }
-.blog-hero-quote blockquote > span { display: block; }
+.blog-hero-quote-line { display: block; overflow: hidden; }
+.blog-hero-quote-text { display: block; width: fit-content; max-width: 100%; margin-inline: auto; animation: blog-quote-reveal 9s linear infinite both; animation-delay: calc(var(--quote-line-index) * 160ms); will-change: clip-path; }
+.blog-hero[data-motion-paused="true"] :is(.blog-hero-quote-text, .blog-hero-read-arrow) { animation-play-state: paused; will-change: auto; }
+/* 阅读或操作出处时完整呈现文字，不让用户追着运动中的内容读。 */
+.blog-hero-quote:is(:hover, :focus-within) .blog-hero-quote-text { animation: none; will-change: auto; }
 .blog-hero-quote figcaption { margin-top: 24px; color: rgb(255 255 255 / 85%); font-size: 11px; letter-spacing: .18em; }
 .blog-hero-quote figcaption a { display: inline-flex; min-height: 24px; align-items: center; padding-inline: 8px; color: inherit; border-radius: 4px; }
 .blog-hero-quote figcaption a:is(:hover, :focus-visible) { color: #fff; background: rgb(255 255 255 / 10%); }
@@ -30,8 +34,13 @@
   50% { transform: translate3d(0, 4px, 0); }
 }
 
+@keyframes blog-quote-reveal {
+  0%, 92%, 100% { clip-path: inset(0 100% 0 0); }
+  20%, 70% { clip-path: inset(0 0 0 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .blog-hero-read-arrow { animation: none; will-change: auto; }
+  .blog-hero-read-arrow, .blog-hero-quote-text { animation: none; will-change: auto; }
   .blog-hero-read { transition: none; }
 }
 
