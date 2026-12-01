@@ -132,6 +132,7 @@ describe('公开博客目录', () => {
     const dialog = screen.getByRole('dialog', { name: '搜索文章' })
     const input = within(dialog).getByRole('textbox', { name: '搜索文章关键词' })
     expect(input).toHaveFocus()
+    await within(dialog).findByRole('list', { name: '可浏览的文章' })
     const requests = vi.mocked(getBlogPosts).mock.calls.length
     fireEvent.compositionStart(input)
     fireEvent.change(input, { target: { value: '工程' } })
@@ -142,7 +143,7 @@ describe('公开博客目录', () => {
     expect(getBlogPosts).toHaveBeenLastCalledWith(expect.any(AbortSignal), 8, { q: '工程' })
     fireEvent.click(within(dialog).getByRole('button', { name: '清空文章搜索' }))
     expect(input).toHaveValue(''); expect(input).toHaveFocus()
-    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument()
+    expect(await within(dialog).findByRole('list', { name: '可浏览的文章' })).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: '关闭文章搜索' }))
     await waitFor(() => expect(trigger).toHaveFocus())
   })

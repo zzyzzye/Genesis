@@ -247,7 +247,7 @@ export function BlogDirectory() {
       <footer className="portal-footer"><span>Genesis · 记录与分享</span><a href="#top">回到顶部 ↑</a></footer>
     </main>
     </div>
-    {searchOpen && <BlogSearch initialQuery={query} onClose={() => setSearchOpen(false)} onSearch={search} />}
+    <BlogSearch open={searchOpen} initialQuery={query} onClose={() => setSearchOpen(false)} onSearch={search} />
     <AnimatePresence>{mobileOpen && <MobileNavigation onClose={() => setMobileOpen(false)}>{navigation(() => setMobileOpen(false))}</MobileNavigation>}</AnimatePresence>
   </div>
 }

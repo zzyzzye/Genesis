@@ -185,7 +185,7 @@ function PublicBlog() {
         <span>Genesis · 记录与分享</span>
       </footer>
       <Link className="reader-back-top" to="#top" state={location.state} preventScrollReset onClick={returnToTop} aria-label="回到顶部" title="回到顶部"><ArrowUp size={20} aria-hidden="true" /></Link>
-      {searchOpen && <BlogSearch initialQuery="" onClose={() => setSearchOpen(false)} onSearch={query => { setSearchOpen(false); void navigate(`/blog?${new URLSearchParams({ q: query })}`) }} />}
+      <BlogSearch open={searchOpen} initialQuery="" onClose={() => setSearchOpen(false)} onSearch={query => { setSearchOpen(false); void navigate(`/blog?${new URLSearchParams({ q: query })}#articles`) }} />
     </div>
   )
 }
