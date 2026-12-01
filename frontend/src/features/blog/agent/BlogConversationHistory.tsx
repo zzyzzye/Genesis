@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { BlogWorkflowDialog } from '../../../studio/BlogWorkflowDialog'
@@ -108,6 +109,6 @@ export function BlogConversationHistory({ history, currentId, loading, error, ha
     {loading && <p role="status">正在读取历史…</p>}
     {hasMore && <button type="button" disabled={blocked || loading} onClick={onLoadMore}>加载更多</button>}
     {!expanded && <button type="button" className="studio-assistant__history-back" disabled={busy} onClick={onBack}>返回当前对话</button>}
-    {confirmation && <BlogWorkflowDialog title={confirmation.scope === 'all' && !confirmation.excluded_ids.length ? '删除全部历史对话？' : '删除所选历史对话？'} description={`${scopeDescription}对话与回复无法恢复，正在生成的对话须先停止。此操作不会删除${surface === 'media' ? '作品或素材' : '文章'}，也不会撤销已经执行的操作。`} confirmLabel={busy ? '正在删除…' : '确认删除'} busy={busy} error={deleteError} onConfirm={() => { void remove() }} onCancel={() => { setConfirmation(null); setDeleteError(null) }} />}
+    <AnimatePresence>{confirmation && <BlogWorkflowDialog title={confirmation.scope === 'all' && !confirmation.excluded_ids.length ? '删除全部历史对话？' : '删除所选历史对话？'} description={`${scopeDescription}对话与回复无法恢复，正在生成的对话须先停止。此操作不会删除${surface === 'media' ? '作品或素材' : '文章'}，也不会撤销已经执行的操作。`} confirmLabel={busy ? '正在删除…' : '确认删除'} busy={busy} error={deleteError} onConfirm={() => { void remove() }} onCancel={() => { setConfirmation(null); setDeleteError(null) }} />}</AnimatePresence>
   </>
 }

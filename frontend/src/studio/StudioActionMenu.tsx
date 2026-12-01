@@ -6,7 +6,7 @@ import { motionTiming, useLiveReducedMotion } from '../lib/motion'
 import './StudioActionMenu.css'
 
 /** 行操作共用浏览器顶层弹出层，避免被工作区滚动容器裁切。 */
-export function StudioActionMenu({ label, children, animated = false }: { label: string; children: (close: () => void) => ReactNode; animated?: boolean }) {
+export function StudioActionMenu({ label, children, animated = true }: { label: string; children: (close: () => void) => ReactNode; animated?: boolean }) {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const close = useCallback((restoreFocus = false) => {
@@ -57,7 +57,7 @@ function ActionPanel({ label, trigger, onClose, children, animated }: { label: s
   return createPortal(<motion.div ref={panel} className="studio-action-menu" inert={!present} aria-hidden={!present || undefined}
     initial={animated && !reduced ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
     transition={{ duration: animated && !reduced ? motionTiming.quick : 0, ease: motionTiming.ease }}
-    popover={native ? 'auto' : undefined} role="menu" aria-label={label} onToggle={event => { if (event.newState === 'closed') onClose() }} onKeyDown={event => {
+    popover={native ? 'manual' : undefined} role="menu" aria-label={label} onKeyDown={event => {
     if (event.key === 'Escape' || event.key === 'Tab') { if (event.key === 'Escape') event.preventDefault(); onClose(true); return }
     const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
     const index = items.indexOf(document.activeElement as HTMLButtonElement)

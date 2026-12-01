@@ -1,3 +1,4 @@
+import { DialogSurface } from '../components/SurfaceMotion'
 import { useEffect, useRef, useState } from 'react'
 import { fetchAttachmentPreview, type Attachment } from '../lib/attachments'
 import { StudioIcon } from './StudioIcon'
@@ -79,10 +80,10 @@ export function AttachmentPreviewDialog({ item, token, onClose, onDownload, down
   const close = useRef<HTMLButtonElement>(null)
   const dialog = useModalDialog(close)
   const [downloadError, setDownloadError] = useState('')
-  return <dialog ref={dialog} className="blog-link-editor attachment-preview-dialog" aria-labelledby="attachment-preview-title" onCancel={event => { event.preventDefault(); onClose() }}>
+  return <DialogSurface ref={dialog} className="blog-link-editor attachment-preview-dialog" aria-labelledby="attachment-preview-title" onCancel={event => { event.preventDefault(); onClose() }}>
     <header><div><span>附件预览</span><h2 id="attachment-preview-title">{item.name}</h2></div><button ref={close} type="button" aria-label="关闭附件预览" onClick={onClose}><StudioIcon name="close" /></button></header>
     <AttachmentPreviewContent item={item} token={token} />
     {downloadError && <p role="alert">{downloadError}</p>}
     <footer><button type="button" disabled={downloading} onClick={() => { setDownloadError(''); void Promise.resolve(onDownload()).then(reason => setDownloadError(reason ?? '')) }}>{downloading ? '正在准备下载…' : '下载文件'}</button><button type="button" onClick={onClose}>关闭预览</button></footer>
-  </dialog>
+  </DialogSurface>
 }

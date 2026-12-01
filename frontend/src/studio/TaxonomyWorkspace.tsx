@@ -1,3 +1,5 @@
+import { AnimatePresence } from 'motion/react'
+import { DialogSurface } from '../components/SurfaceMotion'
 import './TaxonomyWorkspace.css'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -53,7 +55,7 @@ function TaxonomyEditor({ item, kind, items, count, token, onSaved, onDeleted, o
     finally { pending.current = false; setBusy(false) }
   }
 
-  return <dialog ref={dialog} className="taxonomy-editor" aria-labelledby={id + '-title'} onCancel={(event) => { event.preventDefault(); if (removing && !pending.current) { setRemoving(false); setError('') } else close() }} onClick={(event) => { if (event.target === event.currentTarget) close() }}>
+  return <DialogSurface ref={dialog} className="taxonomy-editor" aria-labelledby={id + '-title'} onCancel={(event) => { event.preventDefault(); if (removing && !pending.current) { setRemoving(false); setError('') } else close() }} onClick={(event) => { if (event.target === event.currentTarget) close() }}>
     <div className="taxonomy-editor__surface">
       <header><h2 id={id + '-title'}>{removing ? '删除' : '编辑'}{label}</h2><button type="button" aria-label={'关闭' + label + '编辑'} disabled={busy} onClick={close}><StudioIcon name="close" /></button></header>
       {removing ? <div className="taxonomy-editor__remove"><strong>删除「{item.name}」？</strong><p>此操作不可恢复，不会删除文章。</p><div><button ref={cancel} type="button" disabled={busy} onClick={() => { setRemoving(false); setError('') }}>取消</button><button className="taxonomy-editor__danger" type="button" disabled={busy} onClick={() => void remove()}>{busy ? '删除中…' : '确认删除'}</button></div></div>
@@ -64,7 +66,7 @@ function TaxonomyEditor({ item, kind, items, count, token, onSaved, onDeleted, o
         </form>}
       <div id={id + '-feedback'} className="taxonomy-editor__feedback">{error && <p role="alert">{error}</p>}</div>
     </div>
-  </dialog>
+  </DialogSurface>
 }
 
 export function TaxonomyWorkspace({ kind, items, usage, token, onChanged }: {
@@ -149,6 +151,6 @@ export function TaxonomyWorkspace({ kind, items, usage, token, onChanged }: {
       </button></li>)}
     </ul> : <div className="studio-taxonomy__empty"><StudioIcon name={kind === 'tags' ? 'tag' : 'folder'} /><strong>{query ? '还没有「' + query.trim() + '」' : '还没有' + label}</strong><p>{query ? '按 Enter 即可创建，也可以换一个词搜索。' : '在上方输入名称，创建第一个' + label + '。'}</p></div>}
     {matches.length > limit && <button className="studio-taxonomy__more" type="button" onClick={() => setLimit(limit + 40)}>显示更多（剩余 {matches.length - limit} 个）</button>}
-    {editing && <TaxonomyEditor key={editing.id} item={editing} kind={kind} items={items} count={usage[editing.id] ?? 0} token={token} onClose={closeEditor} onSaved={(saved) => { onChanged(saved, editing); setEditing(null); focusItem(saved); setNotice('已更新「' + saved.name + '」。') }} onDeleted={() => { onChanged(null, editing); setEditing(null); setNotice('已删除「' + editing.name + '」。'); requestAnimationFrame(() => input.current?.focus()) }} />}
+    <AnimatePresence>{editing && <TaxonomyEditor key={editing.id} item={editing} kind={kind} items={items} count={usage[editing.id] ?? 0} token={token} onClose={closeEditor} onSaved={(saved) => { onChanged(saved, editing); setEditing(null); focusItem(saved); setNotice('已更新「' + saved.name + '」。') }} onDeleted={() => { onChanged(null, editing); setEditing(null); setNotice('已删除「' + editing.name + '」。'); requestAnimationFrame(() => input.current?.focus()) }} />}</AnimatePresence>
   </section>
 }

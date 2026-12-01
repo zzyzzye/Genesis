@@ -20,9 +20,10 @@
 .article-toc__section-heading { display: flex; align-items: center; }
 .article-toc__section-heading > :first-child { min-width: 0; flex: 1; }
 .article-toc li .article-toc__section-toggle { display: grid; place-items: center; flex: 0 0 36px; width: 36px; min-height: 36px; padding: 0; }
-.article-toc__section-toggle svg { transform: rotate(-90deg); }
+.article-toc__section-toggle svg { transform: rotate(-90deg); transition: transform 200ms ease; }
 .article-toc__section-toggle[aria-expanded="true"] svg { transform: none; }
-.article-toc__children[hidden] { display: none; }
+.article-toc__children { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .article-toc__section-toggle svg { transition: none; } }
 .article-title-anchor { display: block; height: 0; scroll-margin-top: 100px; }
 .article-document .article-content :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 100px; }
 @media (min-width: 1280px) {

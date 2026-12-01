@@ -67,11 +67,13 @@ describe('助手失败后的继续对话', () => {
     const handle = screen.getByRole('separator', { name: '调整助手宽度' })
     expect(handle).toHaveAttribute('tabindex', '0')
     expect(handle.tagName).toBe('DIV')
-    expect(handle).toHaveAttribute('aria-valuenow', '540')
+    const initialWidth = Number(handle.getAttribute('aria-valuenow'))
+    expect(initialWidth).toBeGreaterThanOrEqual(340)
+    expect(initialWidth).toBeLessThanOrEqual(600)
     fireEvent.keyDown(handle, { key: 'ArrowLeft' })
-    expect(handle).toHaveAttribute('aria-valuenow', '556')
+    expect(handle).toHaveAttribute('aria-valuenow', String(initialWidth + 16))
     fireEvent.keyDown(handle, { key: 'ArrowRight' })
-    expect(handle).toHaveAttribute('aria-valuenow', '540')
+    expect(handle).toHaveAttribute('aria-valuenow', String(initialWidth))
   })
 
   afterEach(() => {

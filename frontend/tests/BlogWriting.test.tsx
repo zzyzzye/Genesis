@@ -45,6 +45,20 @@ function setup(path: string, postList: unknown[] = [], expiredTags = false) {
 describe('可靠博客写作流程', () => {
   afterEach(() => { window.history.pushState({}, '', '/'); localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks() })
 
+  it('图片弹窗校验空链接，取消后保留正文并完成退场', async () => {
+    setup('/blog/studio/posts/writing-post/edit', [savedPost])
+    fireEvent.click(await screen.findByRole('button', { name: '插入图片' }))
+    const dialog = await screen.findByRole('dialog', { name: '插入图片' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('请填写图片链接')
+    expect(within(dialog).getByRole('textbox', { name: '图片链接' })).toHaveFocus()
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '图片链接' }), { target: { value: 'https://example.com/test.png' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(dialog).toHaveAttribute('inert')
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(screen.getByRole('textbox', { name: '文章标题' })).toHaveValue(savedPost.title)
+  })
+
   it('附件读取 401 自动显示登录页与原因，开发环境也不会悄悄跳过提示', async () => {
     const { fetchMock } = setup('/blog/studio/attachments')
     await screen.findByText('这个文件夹还是空的')

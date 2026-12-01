@@ -1,3 +1,4 @@
+import { DialogSurface } from '../components/SurfaceMotion'
 import { useEffect, useRef, useState } from 'react'
 import { getAttachment, listAttachments, updateAttachment, uploadAttachment, type Attachment, type AttachmentList } from '../lib/attachments'
 import { StudioIcon } from './StudioIcon'
@@ -109,7 +110,7 @@ export function EditorAttachmentPicker({ access, onClose, onInsert }: {
     } finally { mutation.current = false; setBusy(null) }
   }
 
-  return <dialog ref={dialog} className="blog-link-editor editor-attachment-picker" aria-labelledby="editor-attachment-title" onCancel={event => { event.preventDefault(); if (leaving) { access.navigation.onCancel(); setClosing(false) } else if (preview) closePreview(); else close() }}>
+  return <DialogSurface ref={dialog} className="blog-link-editor editor-attachment-picker" aria-labelledby="editor-attachment-title" onCancel={event => { event.preventDefault(); if (leaving) { access.navigation.onCancel(); setClosing(false) } else if (preview) closePreview(); else close() }}>
     <header><div><h2 id="editor-attachment-title">{leaving ? '离开附件选择？' : review ? '公开附件并插入' : '插入附件'}</h2><p>图片插入正文，其他文件插入下载链接。</p></div><button type="button" aria-label="关闭附件选择" disabled={busy !== null} onClick={() => { if (leaving) { access.navigation.onCancel(); setClosing(false) } else close() }}><StudioIcon name="close" /></button></header>
     {leaving ? <div className="editor-attachment-picker__review">
       {access.navigation.blocked && <p>这会离开写作页。正文中未保存的修改尚未同步到站点，可先返回编辑器保存。</p>}
@@ -134,5 +135,5 @@ export function EditorAttachmentPicker({ access, onClose, onInsert }: {
       {error && <p role="alert">{error}</p>}
       <footer><span className="editor-attachment-picker__selection" role="status">{selected ? `已选：${selected.name}` : '选择文件或上传到当前文件夹'}</span><button ref={safeAction} type="button" disabled={busy !== null} onClick={() => { if (review) { setReview(false); setError('') } else close() }}>{review ? '返回选择' : '取消'}</button><button className="blog-links__primary" type="button" disabled={!selected || busy !== null || attempt !== null} onClick={() => void insert()}>{busy === 'publish' ? '正在插入…' : review ? '确认公开并插入' : '插入正文'}</button></footer>
     </>}
-  </dialog>
+  </DialogSurface>
 }

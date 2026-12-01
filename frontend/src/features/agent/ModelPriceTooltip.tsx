@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { Surface } from '../../components/SurfaceMotion'
 import type { ModelPricePreview, TokenPriceTier } from '../../lib/api'
 import { modelDisplayName } from './modelDisplayName'
 import './ModelPriceTooltip.css'
@@ -43,7 +44,7 @@ export function ModelPriceTooltip({ id, model, trigger, onDismiss, onEnter, onLe
     surface.style.top = `${Math.max(8, Math.min(beside ? anchor.top : anchor.top >= bounds.height + 8 ? anchor.top - bounds.height - 8 : anchor.bottom + 8, height - bounds.height - 8))}px`
     surface.style.visibility = 'visible'
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !surface.inert) {
         event.preventDefault()
         event.stopPropagation()
         onDismiss()
@@ -68,7 +69,7 @@ export function ModelPriceTooltip({ id, model, trigger, onDismiss, onEnter, onLe
 
   const available = pricing?.status === 'available' || pricing?.status === 'free'
   const symbol = pricing?.currency === 'USD' ? '$' : '¥'
-  return createPortal(<div ref={panel} id={id} className={`model-price-tooltip${appearance === 'canvas' ? ' model-price-tooltip--canvas' : ''}`} popover={native ? 'manual' : undefined} role="tooltip" onWheel={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()} onPointerEnter={onEnter} onPointerLeave={onLeave}>
+  return createPortal(<Surface ref={panel} id={id} className={`model-price-tooltip${appearance === 'canvas' ? ' model-price-tooltip--canvas' : ''}`} popover={native ? 'manual' : undefined} role="tooltip" onWheel={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()} onPointerEnter={onEnter} onPointerLeave={onLeave}>
     <strong>{model.name ? modelDisplayName(model.name) : model.id}</strong>
     {model.description !== undefined && <p className="model-price-tooltip__description">{model.description || '暂无模型简介'}</p>}
     {available && pricing.unit !== '1M tokens' && pricing.amount != null ? <>
@@ -82,5 +83,5 @@ export function ModelPriceTooltip({ id, model, trigger, onDismiss, onEnter, onLe
       {pricing.tiers.some(tier => tier.condition) && <div className="model-price-tooltip__conditions">{pricing.tiers.map((tier, index) => tier.condition && <p key={index}>{tierNames[tier.name] ?? tier.name}：{tier.condition}</p>)}</div>}
     </> : <p className="model-price-tooltip__unknown">{pricing?.note || '暂未取得该模型的价格，请稍后刷新模型列表。'}</p>}
     {available && <p className="model-price-tooltip__note">{pricing.note}</p>}
-  </div>, document.body)
+  </Surface>, document.body)
 }

@@ -1,3 +1,4 @@
+import { Surface } from '../../components/SurfaceMotion'
 import './BlogDirectory.css'
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -228,7 +229,7 @@ export function BlogDirectory() {
         <div className="portal-section-heading"><h1 id="articles-title" ref={heading}>{query ? `搜索「${query}」` : '最近的文章'}</h1>{current.status === 'ready' && <span>{current.total} 篇文章</span>}</div>
         <nav className="portal-topics" aria-label="按标签筛选文章"><button type="button" aria-pressed={!activeTag} onClick={() => filter('')}>全部文章</button>{topics.map(tag => <button key={tag.id} type="button" aria-pressed={activeTag === tag.slug} onClick={() => filter(tag.slug)}>{tag.name}</button>)}</nav>
         {filtered && <div className="portal-filter-summary"><span>{activeTag && `标签：${topics.find(tag => tag.slug === activeTag)?.name ?? activeTag}`}</span><button type="button" onClick={() => setParams(new URLSearchParams())}>清除筛选 <X size={14} /></button></div>}
-        {current.status === 'loading' ? <div className="portal-feedback" role="status">正在加载文章…</div> : current.status === 'error' ? <div className="portal-feedback" role="alert"><h3>文章暂时未能加载</h3><p>内容服务暂时不可用，请重新加载。</p><button type="button" onClick={() => setRetry(value => value + 1)}>重新加载</button></div> : current.items.length === 0 ? <div className="portal-feedback"><h3>{filtered ? '没有匹配的文章' : '还没有发布的文章'}</h3><p>{filtered ? '试试其他关键词或标签。' : '之后再来看看新的记录。'}</p>{filtered && <button type="button" onClick={() => setParams(new URLSearchParams())}>查看全部文章</button>}</div> : (
+        <Surface key={`${requestKey}:${current.status}`}>{current.status === 'loading' ? <div className="portal-feedback" role="status">正在加载文章…</div> : current.status === 'error' ? <div className="portal-feedback" role="alert"><h3>文章暂时未能加载</h3><p>内容服务暂时不可用，请重新加载。</p><button type="button" onClick={() => setRetry(value => value + 1)}>重新加载</button></div> : current.items.length === 0 ? <div className="portal-feedback"><h3>{filtered ? '没有匹配的文章' : '还没有发布的文章'}</h3><p>{filtered ? '试试其他关键词或标签。' : '之后再来看看新的记录。'}</p>{filtered && <button type="button" onClick={() => setParams(new URLSearchParams())}>查看全部文章</button>}</div> : (
           <ul className="portal-post-grid" aria-label="文章列表">
             {current.items.map(post => <li key={post.id}><article>
               <Link className="portal-post-link" to={`/articles/${encodeURIComponent(post.slug)}`} state={{ blogReturnTo: returnTo }} aria-label={`阅读 ${post.title}`}>
@@ -242,6 +243,7 @@ export function BlogDirectory() {
           </ul>
         )}
         {current.status === 'ready' && pages > 1 && <nav className="portal-pagination" aria-label="文章分页"><button type="button" disabled={page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={16} />上一页</button><span>第 {page} / {pages} 页</span><button type="button" disabled={page >= pages} onClick={() => changePage(page + 1)}>下一页<ChevronRight size={16} /></button></nav>}
+        </Surface>
       </section>
       <BlogLinks />
       <footer className="portal-footer"><span>Genesis · 记录与分享</span><a href="#top">回到顶部 ↑</a></footer>

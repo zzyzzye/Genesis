@@ -1,3 +1,4 @@
+import { DialogSurface } from '../components/SurfaceMotion'
 import { useEffect, useRef, useState } from 'react'
 import type { BlogCategory, BlogTag } from '../lib/api'
 import { getRevision, getRevisions, type RevisionDetail, type RevisionSummary } from '../lib/blogHistory'
@@ -58,7 +59,7 @@ export function ArticleHistory({ token, editor, categories, tags, onApply, onClo
     ['阅读时长', `${editor.readTimeMinutes} 分钟`, `${detail.payload.read_time_minutes} 分钟`],
     ['正文', editor.contentMarkdown, detail.payload.content_markdown],
   ] : []
-  return <dialog ref={dialog} className="article-history" aria-labelledby="article-history-title" onCancel={event => { event.preventDefault(); onClose() }}>
+  return <DialogSurface ref={dialog} className="article-history" aria-labelledby="article-history-title" onCancel={event => { event.preventDefault(); onClose() }}>
     <header><div><h2 id="article-history-title">文章历史</h2><p>比较历史与当前编辑内容，载入后仍需保存。</p></div><button ref={close} onClick={onClose}>关闭</button></header>
     <div className="article-history__layout">
       <aside aria-label="已保存版本">
@@ -77,5 +78,5 @@ export function ArticleHistory({ token, editor, categories, tags, onApply, onClo
       </section>
     </div>
     <footer>{confirm ? <><p>将替换当前未保存的内容；文章地址、发布状态与计划保持不变。已删除的分类和标签不恢复。</p><button onClick={() => setConfirm(false)}>取消载入</button><button className="article-history__apply" onClick={restore}>确认载入编辑器</button></> : <><p>历史不会被修改，载入不会立即更新线上文章。</p><button className="article-history__apply" disabled={!detail || reading || Boolean(error)} onClick={() => setConfirm(true)}>载入此版本</button></>}</footer>
-  </dialog>
+  </DialogSurface>
 }

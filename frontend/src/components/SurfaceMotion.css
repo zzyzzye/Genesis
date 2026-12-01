@@ -1,0 +1,19 @@
+dialog[data-dialog-surface]::backdrop { opacity: 1; transition: opacity 200ms ease; }
+dialog[data-dialog-surface][data-exiting]::backdrop { opacity: 0; }
+@starting-style { dialog[data-dialog-surface][open]::backdrop { opacity: 0; } }
+body:has(dialog[data-dialog-surface][open]) { overflow: hidden; }
+/* 原生 details 保留键盘语义；支持插值的浏览器补齐正文预览的伸缩。 */
+@supports (interpolate-size: allow-keywords) {
+  :is(.studio-assistant__action-details, .studio-assistant .agent-tool-history, .studio-assistant .agent-question--answered, .blog-version-comparison details) { interpolate-size: allow-keywords; }
+  :is(.studio-assistant__action-details, .studio-assistant .agent-tool-history, .studio-assistant .agent-question--answered, .blog-version-comparison details)::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: block-size 200ms ease, opacity 200ms ease, content-visibility 200ms allow-discrete;
+  }
+  :is(.studio-assistant__action-details, .studio-assistant .agent-tool-history, .studio-assistant .agent-question--answered, .blog-version-comparison details)[open]::details-content { block-size: auto; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[data-dialog-surface]::backdrop { transition: none; }
+  :is(.studio-assistant__action-details, .studio-assistant .agent-tool-history, .studio-assistant .agent-question--answered, .blog-version-comparison details)::details-content { transition: none; }
+}

@@ -1,3 +1,7 @@
+import { AnimatePresence } from 'motion/react'
+import { DialogSurface } from '../components/SurfaceMotion'
+import './styles/editor-motion.css'
+import { EditorImageDialog, EditorLinkDialog } from './EditorContentDialogs'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { ArticleHistory } from './ArticleHistory'
 import { ArticleDocument, ArticleToc } from '../features/blog/ArticleToc'
@@ -293,7 +297,7 @@ function PostSettingsModal({
   const label = '文章'
 
   return (
-    <dialog ref={dialogRef} className="markdown-settings-modal" aria-labelledby="markdown-settings-title" onCancel={(event) => { event.preventDefault(); if (!isSaving) onClose() }} onClick={(event) => { if (!isSaving && event.target === event.currentTarget) onClose() }}>
+    <DialogSurface ref={dialogRef} className="markdown-settings-modal" aria-labelledby="markdown-settings-title" onCancel={(event) => { event.preventDefault(); if (!isSaving) onClose() }} onClick={(event) => { if (!isSaving && event.target === event.currentTarget) onClose() }}>
       <section className="markdown-settings-modal__surface">
         <header className="markdown-settings-modal__header">
           <div>
@@ -331,7 +335,7 @@ function PostSettingsModal({
           </div>
         </footer>
       </section>
-    </dialog>
+    </DialogSurface>
   )
 }
 
@@ -444,7 +448,7 @@ export function MarkdownEditor({
 
   return (
     <section className="markdown-editor" aria-labelledby="markdown-editor-title">
-      {historyOpen && historyToken && editor.id && <ArticleHistory token={historyToken} editor={editor} categories={categories} tags={tags} onClose={() => setHistoryOpen(false)} onApply={next => { onChange(next); setHistoryOpen(false); setHistoryNotice('历史内容已载入编辑器，核对后请保存；线上文章尚未改变。') }} />}
+      <AnimatePresence>{historyOpen && historyToken && editor.id && <ArticleHistory token={historyToken} editor={editor} categories={categories} tags={tags} onClose={() => setHistoryOpen(false)} onApply={next => { onChange(next); setHistoryOpen(false); setHistoryNotice('历史内容已载入编辑器，核对后请保存；线上文章尚未改变。') }} />}</AnimatePresence>
       <div className="markdown-editor__main">
       {historyNotice && <p className="markdown-editor__recovery" role="status">{historyNotice}</p>}
       <header className="markdown-editor__header">
@@ -500,9 +504,9 @@ export function MarkdownEditor({
               quotePlugin(),
               thematicBreakPlugin(),
               linkPlugin(),
-              linkDialogPlugin(),
+              linkDialogPlugin({ LinkDialog: EditorLinkDialog }),
               tablePlugin(),
-              imagePlugin(),
+              imagePlugin({ ImageDialog: EditorImageDialog }),
               codeBlockPlugin({ defaultCodeBlockLanguage: 'text' }),
               codeMirrorPlugin({ codeBlockLanguages: { text: '纯文本', javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', json: 'JSON', bash: 'Bash', css: 'CSS', html: 'HTML' }, codeMirrorExtensions: [genesisCodeBlockTheme] }),
               diffSourcePlugin({ viewMode: sourceOnly ? 'source' : 'rich-text', codeMirrorExtensions: [genesisCodeBlockTheme] }),
@@ -516,8 +520,8 @@ export function MarkdownEditor({
       <footer className="markdown-editor__writing-meta"><span>{stats.count.toLocaleString('zh-CN')} 字 · 预计阅读 {stats.minutes} 分钟</span><span>未保存内容仅保留在本标签页</span></footer>
       </div>
       <div className="markdown-editor__toc"><ArticleToc items={outlineItems} activeId={activeHeading} label={`${label}目录`} onNavigate={navigateHeading} /></div>
-      {isAttachmentOpen && attachmentAccess && <EditorAttachmentPicker access={attachmentAccess} onClose={closeAttachments} onInsert={insertAttachment} />}
-      {isSettingsOpen && <PostSettingsModal categories={categories} editor={editor} feedback={feedback} isSaving={isSaving} onChange={onChange} onClose={() => setIsSettingsOpen(false)} onDelete={onDelete} onSave={onSave} tags={tags} onCreateTaxonomy={onCreateTaxonomy} onSelectTaxonomy={onSelectTaxonomy} />}
+      <AnimatePresence>{isAttachmentOpen && attachmentAccess && <EditorAttachmentPicker access={attachmentAccess} onClose={closeAttachments} onInsert={insertAttachment} />}</AnimatePresence>
+      <AnimatePresence>{isSettingsOpen && <PostSettingsModal categories={categories} editor={editor} feedback={feedback} isSaving={isSaving} onChange={onChange} onClose={() => setIsSettingsOpen(false)} onDelete={onDelete} onSave={onSave} tags={tags} onCreateTaxonomy={onCreateTaxonomy} onSelectTaxonomy={onSelectTaxonomy} />}</AnimatePresence>
     </section>
   )
 }

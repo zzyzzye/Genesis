@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AgentModelPicker } from '../src/features/agent/AgentModelPicker'
 import type { AvailableModel } from '../src/lib/api'
@@ -42,10 +42,10 @@ it('鼠标悬停展示已含分组倍率的分档输入输出价，不改变当�
   expect(onModelChange).toHaveBeenCalledWith(luna.id)
 })
 
-it('键盘聚焦显示价格，Escape 仅关闭提示且不改变模型', () => {
+it('键盘聚焦显示价格，Escape 仅关闭提示且不改变模型', async () => {
   const { button, onModelChange } = setup()
   fireEvent.focus(button)
-  expect(screen.getByRole('tooltip')).toBeVisible()
+  await waitFor(() => expect(screen.getByRole('tooltip')).toBeVisible())
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   expect(onModelChange).not.toHaveBeenCalled()

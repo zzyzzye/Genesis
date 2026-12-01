@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronDown, List } from 'lucide-react'
 import { Link, useLocation, type Location } from 'react-router-dom'
-import { motion, useReducedMotion } from 'motion/react'
-import { motionTiming } from '../../lib/motion'
+import { motion } from 'motion/react'
+import { motionTiming, useLiveReducedMotion } from '../../lib/motion'
 import { ArticleMarkdown } from './ArticleMarkdown'
 import { getArticleHeadings, getArticleTitleHeading, type ArticleHeading } from './articleOutline'
 import './ArticleToc.css'
@@ -18,7 +18,7 @@ export function ArticleToc({ items, activeId, onNavigate, label = '文章目录'
 }) {
   const [expanded, setExpanded] = useState(() => !window.matchMedia?.('(max-width: 1100px)').matches)
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
-  const reducedMotion = useReducedMotion()
+  const reducedMotion = useLiveReducedMotion()
   const id = useId()
   const minLevel = items.length ? Math.min(...items.map(item => item.level)) : 1
   const sections: { heading: ArticleHeading; index: number; children: { heading: ArticleHeading; index: number }[] }[] = []
@@ -55,7 +55,7 @@ export function ArticleToc({ items, activeId, onNavigate, label = '文章目录'
             {headingLink(section.heading, section.index)}
             {section.children.length > 0 && <button type="button" className="article-toc__section-toggle" aria-label={`${open ? '收起' : '展开'}“${section.heading.text}”子目录`} aria-expanded={open} aria-controls={sectionId} onClick={() => setOpenSections(value => ({ ...value, [section.heading.id]: !open }))}><ChevronDown size={13} aria-hidden="true" /></button>}
           </div>
-          {section.children.length > 0 && <ol id={sectionId} hidden={!open} className="article-toc__children">{section.children.map(({ heading, index }) => <li key={heading.id} style={{ '--toc-indent': `${Math.min(heading.level - minLevel, 3) * 12}px` } as CSSProperties}>{headingLink(heading, index)}</li>)}</ol>}
+          {section.children.length > 0 && <motion.ol id={sectionId} inert={!open} aria-hidden={!open} className="article-toc__children" initial={false} animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }} transition={{ duration: reducedMotion ? 0 : motionTiming.quick, ease: motionTiming.ease }}>{section.children.map(({ heading, index }) => <li key={heading.id} style={{ '--toc-indent': `${Math.min(heading.level - minLevel, 3) * 12}px` } as CSSProperties}>{headingLink(heading, index)}</li>)}</motion.ol>}
         </li>
       }) : items.map((item, index) => <li key={item.id} style={{ '--toc-indent': `${Math.min(item.level - minLevel, 3) * 12}px` } as CSSProperties}>{headingLink(item, index)}</li>)}</ol></nav> : <p className="article-toc__empty">暂无章节标题</p>}
     </motion.div>

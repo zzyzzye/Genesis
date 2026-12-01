@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CommentSource } from '../features/blog/CommentSource'
@@ -79,6 +80,6 @@ export function CommentsWorkspace({ token, onPendingChange, navigationBlocked, o
       </li>)}</ul>}
     </div>
     {!error && total > 20 && <nav className="blog-links__pagination" aria-label="评论分页"><button type="button" disabled={page === 1 || loading} onClick={() => update({ page: String(page - 1) })}>上一页</button><span>第 {page} / {Math.max(1, Math.ceil(total / 20))} 页 · {total} 条</span><button type="button" disabled={page * 20 >= total || loading} onClick={() => update({ page: String(page + 1) })}>下一页</button></nav>}
-    {navigationBlocked ? <BlogWorkflowDialog title={busy ? '正在处理评论' : '离开评论管理'} description={busy ? '请等待操作结果，再离开此页面。' : '可以继续离开，尚未完成的审核确认会关闭。'} confirmLabel="继续离开" busy={busy} onCancel={onCancelNavigation} onConfirm={onConfirmNavigation} /> : action && <BlogWorkflowDialog title={action.state === 'delete' ? '删除评论' : action.state === 'public' ? '公开评论' : '隐藏评论'} description={action.state === 'delete' ? '删除后无法恢复，公开文章下也会移除此评论；不会删除文章或账户。' : action.state === 'public' ? '确认后，昵称、头像、正文、时间与来源信息会显示在所属文章下。文章未发布时仍不会公开展示。' : '确认后，评论将从公开文章中隐藏，后台仍保留记录。'} confirmLabel={action.state === 'delete' ? '确认删除' : action.state === 'public' ? '确认公开' : '确认隐藏'} busy={busy} error={mutationError} onCancel={() => { if (!pending.current) setAction(null) }} onConfirm={() => void execute()}><blockquote><CommentContent content={action.item.content} /></blockquote></BlogWorkflowDialog>}
+    <AnimatePresence>{navigationBlocked ? <BlogWorkflowDialog title={busy ? '正在处理评论' : '离开评论管理'} description={busy ? '请等待操作结果，再离开此页面。' : '可以继续离开，尚未完成的审核确认会关闭。'} confirmLabel="继续离开" busy={busy} onCancel={onCancelNavigation} onConfirm={onConfirmNavigation} /> : action && <BlogWorkflowDialog title={action.state === 'delete' ? '删除评论' : action.state === 'public' ? '公开评论' : '隐藏评论'} description={action.state === 'delete' ? '删除后无法恢复，公开文章下也会移除此评论；不会删除文章或账户。' : action.state === 'public' ? '确认后，昵称、头像、正文、时间与来源信息会显示在所属文章下。文章未发布时仍不会公开展示。' : '确认后，评论将从公开文章中隐藏，后台仍保留记录。'} confirmLabel={action.state === 'delete' ? '确认删除' : action.state === 'public' ? '确认公开' : '确认隐藏'} busy={busy} error={mutationError} onCancel={() => { if (!pending.current) setAction(null) }} onConfirm={() => void execute()}><blockquote><CommentContent content={action.item.content} /></blockquote></BlogWorkflowDialog>}</AnimatePresence>
   </section>
 }

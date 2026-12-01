@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react'
 import './styles/posts.css'
 
 import { useEffect, useRef, useState } from 'react'
@@ -251,9 +252,9 @@ export function PostsIndex({ posts, token, feedback, onRestored, onPendingChange
       </div>
       <p className="studio-post-export-hint">{inTrash ? '导出回收站内全部已保存文章，保留删除状态。' : '导出全部草稿和已发布文章，不受筛选与分页影响。'}含分类与标签，不含评论及附件。</p>
       {pages > 1 && <nav className="studio-post-pagination" aria-label="文章分页"><button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>上一页</button><span>{page} / {pages}</span><button type="button" disabled={page === pages} onClick={() => changePage(page + 1)}>下一页</button></nav>}
-      {confirmation && <BlogWorkflowDialog title={confirmation.action === 'restore' ? '恢复文章' : '彻底删除文章'} description={confirmation.action === 'restore' ? `将「${confirmation.post.title}」恢复为草稿，文章不会自动公开。` : `彻底删除「${confirmation.post.title}」及其评论，无法恢复。已上传的附件和共享分类、标签会保留。`} confirmLabel={confirmation.action === 'restore' ? '恢复为草稿' : '彻底删除'} onConfirm={() => { void confirmAction() }} onCancel={() => setConfirmation(null)} busy={busy} error={error} returnFocus={completionFocus} />}
-      {importOpen && <PostImportDialog token={token} onClose={() => setImportOpen(false)} onComplete={completed} onPendingChange={setBusy} />}
-      {batch && <PostBatchDialog token={token} posts={batch.posts} action={batch.action} categories={categories} tags={tags} onClose={() => setBatch(null)} onComplete={completed} onPendingChange={setBusy} />}
+      <AnimatePresence>{confirmation && <BlogWorkflowDialog title={confirmation.action === 'restore' ? '恢复文章' : '彻底删除文章'} description={confirmation.action === 'restore' ? `将「${confirmation.post.title}」恢复为草稿，文章不会自动公开。` : `彻底删除「${confirmation.post.title}」及其评论，无法恢复。已上传的附件和共享分类、标签会保留。`} confirmLabel={confirmation.action === 'restore' ? '恢复为草稿' : '彻底删除'} onConfirm={() => { void confirmAction() }} onCancel={() => setConfirmation(null)} busy={busy} error={error} returnFocus={completionFocus} />}</AnimatePresence>
+      <AnimatePresence>{importOpen && <PostImportDialog token={token} onClose={() => setImportOpen(false)} onComplete={completed} onPendingChange={setBusy} />}</AnimatePresence>
+      <AnimatePresence>{batch && <PostBatchDialog token={token} posts={batch.posts} action={batch.action} categories={categories} tags={tags} onClose={() => setBatch(null)} onComplete={completed} onPendingChange={setBusy} />}</AnimatePresence>
     </section>
   )
 }

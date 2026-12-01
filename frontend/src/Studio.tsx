@@ -606,7 +606,7 @@ function Dashboard({
         </main>
       </StudioWorkspaceTransition>
       </AnimatePresence>
-      {publication && <BlogWorkflowDialog title={publication.status === 'published' ? '更新已发布文章' : '发布前检查'} description={publication.status === 'published' ? '确认后，站点上的文章将更新为当前内容。' : '确认后，这篇文章将公开显示在博客中。'} confirmLabel={publication.status === 'published' ? '确认更新发布' : '确认发布'} busy={isSaving} error={feedback} onCancel={() => setPublication(null)} onConfirm={() => { void savePost('published', publication) }}>
+      <AnimatePresence>{publication && <BlogWorkflowDialog title={publication.status === 'published' ? '更新已发布文章' : '发布前检查'} description={publication.status === 'published' ? '确认后，站点上的文章将更新为当前内容。' : '确认后，这篇文章将公开显示在博客中。'} confirmLabel={publication.status === 'published' ? '确认更新发布' : '确认发布'} busy={isSaving} error={feedback} onCancel={() => setPublication(null)} onConfirm={() => { void savePost('published', publication) }}>
         <dl>
           <div><dt>标题</dt><dd>{publication.title}</dd></div>
           <div><dt>地址</dt><dd>/articles/{publication.slug}</dd></div>
@@ -615,16 +615,16 @@ function Dashboard({
           <div><dt>标签</dt><dd>{tagOptions.filter((tag) => publication.selectedTagSlugs.includes(tag.slug)).map((tag) => tag.name).join('、') || '未设置'}</dd></div>
           <div><dt>正文</dt><dd>{articleStats(publication.contentMarkdown).count} 字 · 预计阅读 {articleStats(publication.contentMarkdown).minutes} 分钟</dd></div>
         </dl>
-      </BlogWorkflowDialog>}
-      {deleteRequested && <BlogWorkflowDialog title="移入回收站" description={`将「${activeEditor.title || '未命名文章'}」移入回收站后，文章停止公开，可恢复为草稿。本标签页尚未保存的修改不会保留，请先保存需要保留的内容。`} confirmLabel="移入回收站" busy={isSaving} error={feedback} onCancel={() => setDeleteRequested(false)} onConfirm={() => { void deletePost() }} />}
-      {comparison && <BlogWorkflowDialog title="核对文章版本" description="保留当前内容后，下次保存会替换下面展示的站点版本；也可以采用站点版本并丢弃当前修改。" confirmLabel="保留当前内容继续编辑" onCancel={() => setComparison(null)} onConfirm={() => reconcileVersion(true)}>
+      </BlogWorkflowDialog>}</AnimatePresence>
+      <AnimatePresence>{deleteRequested && <BlogWorkflowDialog title="移入回收站" description={`将「${activeEditor.title || '未命名文章'}」移入回收站后，文章停止公开，可恢复为草稿。本标签页尚未保存的修改不会保留，请先保存需要保留的内容。`} confirmLabel="移入回收站" busy={isSaving} error={feedback} onCancel={() => setDeleteRequested(false)} onConfirm={() => { void deletePost() }} />}</AnimatePresence>
+      <AnimatePresence>{comparison && <BlogWorkflowDialog title="核对文章版本" description="保留当前内容后，下次保存会替换下面展示的站点版本；也可以采用站点版本并丢弃当前修改。" confirmLabel="保留当前内容继续编辑" onCancel={() => setComparison(null)} onConfirm={() => reconcileVersion(true)}>
         <div className="blog-version-comparison">
           <details open><summary>当前输入：{activeEditor.title || '未命名文章'}</summary><pre>{activeEditor.contentMarkdown || '正文为空'}</pre></details>
           <details open><summary>站点版本：{comparison.title || '未命名文章'}</summary><pre>{comparison.content_markdown || '正文为空'}</pre></details>
           <button type="button" onClick={() => reconcileVersion(false)}>采用站点版本，丢弃当前修改</button>
         </div>
-      </BlogWorkflowDialog>}
-      {!editorAttachmentOpen && activeSection !== 'comments' && activeSection !== 'attachments' && (blocker.state === 'blocked' || logoutRequested) && !(activeSection === 'links' && (linkDirty || linkPending)) && !(activeSection === 'posts' && postView === 'list' && linkPending) && <BlogWorkflowDialog title={activeSection === 'posts' && postView === 'list' ? '离开文章管理' : activeSection === 'links' ? '离开链接管理' : isSaving ? '正在保存文章' : '还有未保存的内容'} description={activeSection === 'posts' && postView === 'list' ? '文章操作已结束，可以继续离开页面。' : activeSection === 'links' ? '链接操作已完成，可以继续离开页面。' : isSaving ? '请等待保存完成，再离开写作页。' : localDraftSaved ? '内容已暂存在本标签页，返回文章时可以恢复。关闭标签页会清除暂存内容。' : '浏览器无法暂存当前内容，请取消并先保存文章。'} confirmLabel={activeSection === 'links' || (activeSection === 'posts' && postView === 'list') ? '继续离开' : '离开写作页'} busy={isSaving} onCancel={() => { if (blocker.state === 'blocked') blocker.reset(); setLogoutRequested(false) }} onConfirm={() => { if (logoutRequested) onLogout(); else if (blocker.state === 'blocked') blocker.proceed(); setLogoutRequested(false) }} />}
+      </BlogWorkflowDialog>}</AnimatePresence>
+      <AnimatePresence>{!editorAttachmentOpen && activeSection !== 'comments' && activeSection !== 'attachments' && (blocker.state === 'blocked' || logoutRequested) && !(activeSection === 'links' && (linkDirty || linkPending)) && !(activeSection === 'posts' && postView === 'list' && linkPending) && <BlogWorkflowDialog title={activeSection === 'posts' && postView === 'list' ? '离开文章管理' : activeSection === 'links' ? '离开链接管理' : isSaving ? '正在保存文章' : '还有未保存的内容'} description={activeSection === 'posts' && postView === 'list' ? '文章操作已结束，可以继续离开页面。' : activeSection === 'links' ? '链接操作已完成，可以继续离开页面。' : isSaving ? '请等待保存完成，再离开写作页。' : localDraftSaved ? '内容已暂存在本标签页，返回文章时可以恢复。关闭标签页会清除暂存内容。' : '浏览器无法暂存当前内容，请取消并先保存文章。'} confirmLabel={activeSection === 'links' || (activeSection === 'posts' && postView === 'list') ? '继续离开' : '离开写作页'} busy={isSaving} onCancel={() => { if (blocker.state === 'blocked') blocker.reset(); setLogoutRequested(false) }} onConfirm={() => { if (logoutRequested) onLogout(); else if (blocker.state === 'blocked') blocker.proceed(); setLogoutRequested(false) }} />}</AnimatePresence>
       <BlogAssistant
         userId={user.id}
         onExecuted={() => {

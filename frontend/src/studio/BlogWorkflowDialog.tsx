@@ -1,3 +1,4 @@
+import { DialogSurface } from '../components/SurfaceMotion'
 import { useId, useRef, type ReactNode, type RefObject } from 'react'
 import { useModalDialog } from './useModalDialog'
 import './BlogWorkflowDialog.css'
@@ -19,7 +20,7 @@ export function BlogWorkflowDialog({ title, description, children, confirmLabel,
   const cancelRef = useRef<HTMLButtonElement>(null)
   const id = useId()
   const dialogRef = useModalDialog(cancelRef, returnFocus)
-  return <dialog ref={dialogRef} className={`blog-workflow-dialog ${className}`} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}>
+  return <DialogSurface ref={dialogRef} className={`blog-workflow-dialog ${className}`} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}>
     <h2 id={`${id}-title`}>{title}</h2>
     <p id={`${id}-description`}>{description}</p>
     {children}
@@ -28,5 +29,5 @@ export function BlogWorkflowDialog({ title, description, children, confirmLabel,
       <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel}>{cancelLabel}</button>
       <button className="blog-workflow-dialog__confirm" type="button" disabled={busy || confirmDisabled} onClick={onConfirm}>{confirmLabel}</button>
     </footer>
-  </dialog>
+  </DialogSurface>
 }

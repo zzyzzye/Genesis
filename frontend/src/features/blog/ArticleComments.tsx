@@ -1,3 +1,5 @@
+import { AnimatePresence } from 'motion/react'
+import { Surface } from '../../components/SurfaceMotion'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation } from 'react-router-dom'
 import { RefreshCw, Smile } from 'lucide-react'
@@ -141,7 +143,7 @@ export function ArticleComments({ slug }: { slug: string }) {
     <header><h2 id="article-comments-title">评论{total > 0 && <span>{total}</span>}</h2><button className="article-comments__refresh" type="button" aria-label="刷新评论" title="刷新评论" disabled={loading} onClick={() => { setOffset(0); setRefresh((value) => value + 1) }}><RefreshCw size={15} aria-hidden="true" /></button></header>
     {token ? <form noValidate onSubmit={(event) => void submit(event)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault() }}>
       <div className="article-comments__composer">
-        {reply && <div className="article-comments__reply-target"><span>回复 {reply.author_name}</span><button type="button" disabled={busy} onClick={() => { setReply(null); input.current?.focus() }}>取消回复</button></div>}
+        <AnimatePresence>{reply && <Surface collapse key={reply.id}><div className="article-comments__reply-target"><span>回复 {reply.author_name}</span><button type="button" disabled={busy} onClick={() => { setReply(null); input.current?.focus() }}>取消回复</button></div></Surface>}</AnimatePresence>
         <div className="article-comments__identity">
           <CommentAvatarPreview qq={qq} token={token} />
           <input id="comment-qq" ref={qqInput} type="text" inputMode="email" autoComplete="off" maxLength={64} aria-label="QQ 邮箱（选填）" placeholder="QQ 邮箱（选填）" value={qq} disabled={busy} onChange={(event) => { setQq(event.target.value); setQqError(false); setError('') }} aria-invalid={qqError} aria-describedby="comment-error" />
@@ -153,7 +155,7 @@ export function ArticleComments({ slug }: { slug: string }) {
             {content.length >= 1800 && <span id="comment-count" className="article-comments__count">{content.length} / 2000</span>}
             <button type="submit" disabled={busy}>{busy ? '提交中…' : '提交评论'}</button>
           </div>
-          {stickersOpen && !busy && <CommentStickerPicker id="comment-stickers" onSelect={insertSticker} onClose={() => { setStickersOpen(false); stickerTrigger.current?.focus({ preventScroll: true }) }} />}
+          <AnimatePresence>{stickersOpen && !busy && <CommentStickerPicker id="comment-stickers" onSelect={insertSticker} onClose={() => { setStickersOpen(false); stickerTrigger.current?.focus({ preventScroll: true }) }} />}</AnimatePresence>
         </div>
       </div>
       <p id="comment-error" className="article-comments__error" role={error ? 'alert' : undefined}>{error}</p>
@@ -167,6 +169,6 @@ export function ArticleComments({ slug }: { slug: string }) {
       {loadError && <p role="alert">评论暂时未能加载。<button type="button" onClick={() => setRefresh((value) => value + 1)}>重试加载评论</button></p>}
       {!loading && !loadError && items.length < total && <button type="button" onClick={() => setOffset(offset + 20)}>查看更多评论</button>}
     </div>
-    {blocker.state === 'blocked' && <BlogWorkflowDialog title={busy ? '正在提交评论' : dirty ? '评论还未提交' : '离开文章'} description={busy ? '请等待提交结果，再离开文章。' : dirty ? '离开后当前输入会丢失；取消可以继续编辑。' : '评论已提交，可以继续离开文章。'} confirmLabel={dirty ? '放弃评论并离开' : '继续离开'} busy={busy} onCancel={() => blocker.reset()} onConfirm={() => blocker.proceed()} />}
+    <AnimatePresence>{blocker.state === 'blocked' && <BlogWorkflowDialog title={busy ? '正在提交评论' : dirty ? '评论还未提交' : '离开文章'} description={busy ? '请等待提交结果，再离开文章。' : dirty ? '离开后当前输入会丢失；取消可以继续编辑。' : '评论已提交，可以继续离开文章。'} confirmLabel={dirty ? '放弃评论并离开' : '继续离开'} busy={busy} onCancel={() => blocker.reset()} onConfirm={() => blocker.proceed()} />}</AnimatePresence>
   </section>
 }

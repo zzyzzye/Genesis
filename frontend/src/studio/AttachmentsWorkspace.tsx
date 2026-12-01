@@ -1,3 +1,5 @@
+import { AnimatePresence } from 'motion/react'
+import { DialogSurface } from '../components/SurfaceMotion'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { attachmentPublicUrl, createAttachmentFolder, deleteAttachment, downloadAttachment, listAttachments, updateAttachment, uploadAttachment, type Attachment, type AttachmentList } from '../lib/attachments'
@@ -79,7 +81,7 @@ function AttachmentEditor({ editor, token, parent, onClose, onSaved, onDirtyChan
     finally { pending.current = false; setBusy(false); onPendingChange(false) }
   }
   const title = editor.mode === 'create' ? '新建文件夹' : editor.mode === 'move' ? '移动附件' : '重命名'
-  return <dialog ref={dialog} className="blog-link-editor" aria-labelledby={id + '-title'} aria-describedby={id + '-help'} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (discarding) keep(); else close() }}>
+  return <DialogSurface ref={dialog} className="blog-link-editor" aria-labelledby={id + '-title'} aria-describedby={id + '-help'} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (discarding) keep(); else close() }}>
     <h2 id={id + '-title'}>{discarding ? '放弃未保存的修改？' : title}</h2>
     {discarding ? <><p id={id + '-help'}>当前修改尚未保存，离开后将丢失。{navigationBlocked && '未完成的上传需重新选择文件；已保存的文件会保留。'}{(busy || backgroundPending) && '请先返回并等待操作完成，或停止上传后再离开。'}</p><footer><button data-keep-editing type="button" disabled={busy} onClick={keep}>继续编辑</button><button type="button" disabled={busy || (navigationBlocked && backgroundPending)} onClick={() => { onDirtyChange(false); if (navigationBlocked) onConfirmNavigation(); else onClose() }}>放弃修改</button></footer></> : <form noValidate onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault() }}>
       <p id={id + '-help'}>{editor.mode === 'create' ? '在当前目录创建一个空文件夹。' : editor.mode === 'move' ? `为「${editor.item?.name}」选择目标位置，公开链接保持原地址。` : '修改名称不会改变文件内容或公开链接。'}</p>
@@ -95,7 +97,7 @@ function AttachmentEditor({ editor, token, parent, onClose, onSaved, onDirtyChan
       {error && <p role="alert">{error}</p>}
       <footer><button ref={cancel} type="button" disabled={busy} onClick={close}>取消</button><button type="submit" className="blog-links__primary" disabled={busy || (editor.mode === 'move' && (loading || Boolean(folderError) || !dirty))}>{busy ? '保存中…' : editor.mode === 'move' ? '移动到此处' : '保存'}</button></footer>
     </form>}
-  </dialog>
+  </DialogSurface>
 }
 
 export function AttachmentsWorkspace({ token, onDirtyChange, onPendingChange, onFormChange, navigationBlocked, onCancelNavigation, onConfirmNavigation }: {
@@ -239,10 +241,10 @@ export function AttachmentsWorkspace({ token, onDirtyChange, onPendingChange, on
     </div>
     {!error && (data?.total ?? 0) > 20 && <nav className="blog-links__pagination" aria-label="附件分页"><button type="button" disabled={loading || page === 1} onClick={() => updateParams({ page: String(page - 1) })}>上一页</button><span>第 {page} / {Math.ceil(data!.total / 20)} 页</span><button type="button" disabled={loading || page * 20 >= data!.total} onClick={() => updateParams({ page: String(page + 1) })}>下一页</button></nav>}
     <p className="blog-attachments__help">文件默认私有，单个最大 {fileSize(limit)}。上传文件夹保留目录层级，空文件夹请单独新建。</p>
-    {editor && <AttachmentEditor editor={editor} token={token} parent={parent} onClose={closeEditor} onSaved={(item) => { closeEditor(); setNotice('已保存「' + item.name + '」。'); setReload((value) => value + 1); search.current?.focus() }} onDirtyChange={setEditorDirty} onPendingChange={setMutation} backgroundPending={uploadBusy || Boolean(busyFile)} navigationBlocked={navigationBlocked} onCancelNavigation={onCancelNavigation} onConfirmNavigation={onConfirmNavigation} />}
-    {action && <BlogWorkflowDialog title={action.type === 'delete' ? '删除附件' : action.item.is_public ? '撤回公开链接' : '公开文件'} description={action.type === 'delete' ? `永久删除「${action.item.name}」后无法恢复，公开链接也会失效。文件夹仅能在清空内容后删除。` : action.item.is_public ? `撤回「${action.item.name}」后，文章或其他位置使用的下载链接也会失效。` : `公开「${action.item.name}」后，任何拿到链接的人都能下载文件。请先确认文件适合公开。`} confirmLabel={action.type === 'delete' ? '确认删除' : action.item.is_public ? '撤回公开' : '确认公开'} busy={mutation} error={actionError} onCancel={() => setAction(null)} onConfirm={() => void applyAction()} />}
-    {navigationBlocked && !editor && !action && !copy && <BlogWorkflowDialog title="离开附件管理？" description={uploadBusy || mutation || busyFile ? '操作仍在进行。可取消此提醒，停止上传或等待操作完成后再离开。' : '未完成的上传只保留在当前页面，离开后需重新选择文件。已保存的文件会保留，已停止等待的上传可能仍在服务端完成。'} confirmLabel="离开附件管理" confirmDisabled={uploadBusy || mutation || Boolean(busyFile)} onCancel={onCancelNavigation} onConfirm={onConfirmNavigation} />}
-    {copy && <BlogWorkflowDialog title="公开下载链接" description="浏览器未允许自动复制，可以选中下面的地址手动复制。" confirmLabel="完成" onCancel={() => setCopy(null)} onConfirm={() => setCopy(null)}><input className="blog-attachments__copy" aria-label="公开下载链接" readOnly value={attachmentPublicUrl(copy)} onFocus={(event) => event.target.select()} /></BlogWorkflowDialog>}
-    {preview && !navigationBlocked && <AttachmentPreviewDialog item={preview} token={token} onClose={() => setPreview(null)} onDownload={() => download(preview)} downloading={Boolean(busyFile)} />}
+    <AnimatePresence>{editor && <AttachmentEditor editor={editor} token={token} parent={parent} onClose={closeEditor} onSaved={(item) => { closeEditor(); setNotice('已保存「' + item.name + '」。'); setReload((value) => value + 1); search.current?.focus() }} onDirtyChange={setEditorDirty} onPendingChange={setMutation} backgroundPending={uploadBusy || Boolean(busyFile)} navigationBlocked={navigationBlocked} onCancelNavigation={onCancelNavigation} onConfirmNavigation={onConfirmNavigation} />}</AnimatePresence>
+    <AnimatePresence>{action && <BlogWorkflowDialog title={action.type === 'delete' ? '删除附件' : action.item.is_public ? '撤回公开链接' : '公开文件'} description={action.type === 'delete' ? `永久删除「${action.item.name}」后无法恢复，公开链接也会失效。文件夹仅能在清空内容后删除。` : action.item.is_public ? `撤回「${action.item.name}」后，文章或其他位置使用的下载链接也会失效。` : `公开「${action.item.name}」后，任何拿到链接的人都能下载文件。请先确认文件适合公开。`} confirmLabel={action.type === 'delete' ? '确认删除' : action.item.is_public ? '撤回公开' : '确认公开'} busy={mutation} error={actionError} onCancel={() => setAction(null)} onConfirm={() => void applyAction()} />}</AnimatePresence>
+    <AnimatePresence>{navigationBlocked && !editor && !action && !copy && <BlogWorkflowDialog title="离开附件管理？" description={uploadBusy || mutation || busyFile ? '操作仍在进行。可取消此提醒，停止上传或等待操作完成后再离开。' : '未完成的上传只保留在当前页面，离开后需重新选择文件。已保存的文件会保留，已停止等待的上传可能仍在服务端完成。'} confirmLabel="离开附件管理" confirmDisabled={uploadBusy || mutation || Boolean(busyFile)} onCancel={onCancelNavigation} onConfirm={onConfirmNavigation} />}</AnimatePresence>
+    <AnimatePresence>{copy && <BlogWorkflowDialog title="公开下载链接" description="浏览器未允许自动复制，可以选中下面的地址手动复制。" confirmLabel="完成" onCancel={() => setCopy(null)} onConfirm={() => setCopy(null)}><input className="blog-attachments__copy" aria-label="公开下载链接" readOnly value={attachmentPublicUrl(copy)} onFocus={(event) => event.target.select()} /></BlogWorkflowDialog>}</AnimatePresence>
+    <AnimatePresence>{preview && !navigationBlocked && <AttachmentPreviewDialog item={preview} token={token} onClose={() => setPreview(null)} onDownload={() => download(preview)} downloading={Boolean(busyFile)} />}</AnimatePresence>
   </section>
 }

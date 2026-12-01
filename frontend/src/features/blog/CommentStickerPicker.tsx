@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { Surface } from '../../components/SurfaceMotion'
 import { commentStickers, type CommentSticker } from './commentStickers'
 import { CommentStickerImage } from './CommentContent'
 
@@ -9,7 +10,7 @@ export function CommentStickerPicker({ id, onSelect, onClose }: { id: string; on
     panel.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [])
 
-  return <div ref={panel} id={id} className="comment-sticker-picker" role="group" aria-label="图片表情包" onKeyDown={event => {
+  return <Surface collapse><div ref={panel} id={id} className="comment-sticker-picker" role="group" aria-label="图片表情包" onKeyDown={event => {
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); return }
     const buttons = [...event.currentTarget.querySelectorAll('button')]
@@ -19,5 +20,5 @@ export function CommentStickerPicker({ id, onSelect, onClose }: { id: string; on
     if (next !== null) { event.preventDefault(); buttons[(next + buttons.length) % buttons.length]?.focus() }
   }}>
     {commentStickers.map(sticker => <button key={sticker.id} type="button" aria-label={sticker.label} title={sticker.label} onClick={() => onSelect(sticker)}><CommentStickerImage sticker={sticker} decorative /></button>)}
-  </div>
+  </div></Surface>
 }

@@ -47,12 +47,14 @@ export const canvasEditorTransition: Variants = {
   exit: { opacity: 0, y: 8, transition: { duration: motionTiming.quick, ease: motionTiming.ease } },
 }
 
-// 影音页面与浮层共用短距离过渡，不缩放正文或影响画布坐标。
-export const mediaSurfaceTransition: Variants = {
+// 博客与影音浮层共用短距离过渡，不缩放正文或影响画布坐标。
+export const surfaceTransition: Variants = {
   initial: { opacity: 0, y: 8 },
   enter: { opacity: 1, y: 0, transition: { duration: motionTiming.page, ease: layoutEase } },
   exit: { opacity: 0, y: 4, transition: { duration: motionTiming.quick, ease: layoutEase } },
 }
+
+export const mediaSurfaceTransition = surfaceTransition
 
 export const mediaNavigationTransition: Variants = {
   initial: { opacity: 0, x: -24 },

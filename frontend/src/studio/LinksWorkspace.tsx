@@ -1,3 +1,5 @@
+import { AnimatePresence } from 'motion/react'
+import { DialogSurface } from '../components/SurfaceMotion'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { deleteAdminBlogLink, getAdminBlogLinks, saveAdminBlogLink, type BlogLink, type BlogLinkWrite } from '../lib/api'
@@ -55,7 +57,7 @@ function LinkEditor({ item, token, onClose, onSaved, onDirtyChange, onPendingCha
   }
 
   function field(key: string) { return { 'aria-invalid': Boolean(errors[key]), 'aria-describedby': id + '-' + key + '-error' } }
-  return <dialog ref={dialog} className="blog-link-editor" aria-labelledby={id + '-title'} aria-describedby={id + '-help'} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (discard) cancelDiscard(); else close() }}>
+  return <DialogSurface ref={dialog} className="blog-link-editor" aria-labelledby={id + '-title'} aria-describedby={id + '-help'} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (discard) cancelDiscard(); else close() }}>
     <h2 id={id + '-title'}>{discard ? '放弃未保存的链接？' : item ? '编辑链接' : '新增链接'}</h2>
     {discard ? <><p id={id + '-help'}>{busy ? '正在保存，请等待操作完成。' : '本次修改尚未保存，离开后将丢失。'}</p><footer><button type="button" data-keep-editing disabled={busy} onClick={cancelDiscard}>继续编辑</button><button type="button" disabled={busy} onClick={() => { onDirtyChange(false); if (navigationBlocked) onConfirmNavigation(); else onClose() }}>放弃修改</button></footer></> : <form noValidate onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault() }}>
       <p id={id + '-help'}>隐藏链接仅作者可见。勾选公开后，名称、地址和说明会展示在博客中。</p>
@@ -67,7 +69,7 @@ function LinkEditor({ item, token, onClose, onSaved, onDirtyChange, onPendingCha
       {error && <p role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={close}>取消</button><button type="submit" className="blog-links__primary" disabled={busy}>{busy ? '保存中…' : '保存链接'}</button></footer>
     </form>}
-  </dialog>
+  </DialogSurface>
 }
 
 export function LinksWorkspace({ token, onDirtyChange, onPendingChange, navigationBlocked, onCancelNavigation, onConfirmNavigation }: {
@@ -143,7 +145,7 @@ export function LinksWorkspace({ token, onDirtyChange, onPendingChange, navigati
       </li>)}</ul>}
     </div>
     {!error && total > 20 && <nav className="blog-links__pagination" aria-label="链接分页"><button type="button" disabled={page === 1 || loading} onClick={() => update({ page: String(page - 1) })}>上一页</button><span>第 {page} / {Math.max(1, Math.ceil(total / 20))} 页 · {total} 个链接</span><button type="button" disabled={page * 20 >= total || loading} onClick={() => update({ page: String(page + 1) })}>下一页</button></nav>}
-    {editing !== undefined && <LinkEditor item={editing} token={token} onClose={closeEditor} onSaved={(saved) => { focusAfterRefresh.current = true; setLoading(true); closeEditor(); update({ q: '', visibility: 'all', page: '1' }); setRefresh((value) => value + 1); setNotice('已保存「' + saved.name + '」。' + (saved.is_visible ? '链接已公开。' : '链接仅作者可见。')) }} onDirtyChange={onDirtyChange} onPendingChange={onPendingChange} navigationBlocked={navigationBlocked} onCancelNavigation={onCancelNavigation} onConfirmNavigation={onConfirmNavigation} />}
-    {deleting && <BlogWorkflowDialog title="删除链接" description={'删除「' + deleting.name + '」后无法恢复，公开博客也将移除此链接。不会影响文章和目标网站。'} confirmLabel="确认删除" busy={busy} error={deleteError} onCancel={() => { if (!pending.current) setDeleting(null) }} onConfirm={() => void remove()} />}
+    <AnimatePresence>{editing !== undefined && <LinkEditor item={editing} token={token} onClose={closeEditor} onSaved={(saved) => { focusAfterRefresh.current = true; setLoading(true); closeEditor(); update({ q: '', visibility: 'all', page: '1' }); setRefresh((value) => value + 1); setNotice('已保存「' + saved.name + '」。' + (saved.is_visible ? '链接已公开。' : '链接仅作者可见。')) }} onDirtyChange={onDirtyChange} onPendingChange={onPendingChange} navigationBlocked={navigationBlocked} onCancelNavigation={onCancelNavigation} onConfirmNavigation={onConfirmNavigation} />}</AnimatePresence>
+    <AnimatePresence>{deleting && <BlogWorkflowDialog title="删除链接" description={'删除「' + deleting.name + '」后无法恢复，公开博客也将移除此链接。不会影响文章和目标网站。'} confirmLabel="确认删除" busy={busy} error={deleteError} onCancel={() => { if (!pending.current) setDeleting(null) }} onConfirm={() => void remove()} />}</AnimatePresence>
   </section>
 }

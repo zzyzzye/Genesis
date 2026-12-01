@@ -1,13 +1,14 @@
+import { Surface } from '../../components/SurfaceMotion'
 import '../blog/agent/BlogAssistant.css'
 
 import { type FormEvent, type ReactNode, memo, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, animate, motion } from 'motion/react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Clock3, Gauge, Timer, Zap } from 'lucide-react'
 
 import { StudioIcon } from '../../studio/StudioIcon'
-import { motionTiming } from '../../lib/motion'
+import { motionTiming, useLiveReducedMotion } from '../../lib/motion'
 import { useChatAutoScroll } from './useChatAutoScroll'
 
 function ProviderIcon({ provider }: { provider: AiProvider }) {
@@ -265,7 +266,7 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
     window.addEventListener('genesis:open-media-assistant', show)
     return () => window.removeEventListener('genesis:open-media-assistant', show)
   }, [isMedia])
-  const reducedMotion = useReducedMotion()
+  const reducedMotion = useLiveReducedMotion()
   const transition = { duration: reducedMotion ? 0 : motionTiming.assistant, ease: motionTiming.assistantEase }
   const sessionKey = media ? 'genesis-media-ai-conversation' : assistantSessionKey
   const storageKey = userId ? `${sessionKey}:${userId}` : sessionKey
@@ -1062,7 +1063,7 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
                 </svg>
                 <span className="studio-assistant__ring-tooltip" aria-hidden="true">{contextDescription}</span>
               </span>
-              {modelMenuOpen && <div ref={modelMenuRef} className="studio-assistant__model-menu">
+              <AnimatePresence>{modelMenuOpen && <Surface ref={modelMenuRef} className="studio-assistant__model-menu">
                 <AgentModelPicker provider={provider} models={models} model={model} loading={modelsLoading} error={modelsError} disabled={isBusy} effort={reasoning.effort} onRefresh={() => {
                   forceModelsRefresh.current = true
                   setModelsRevision(value => value + 1)
@@ -1078,7 +1079,7 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
                   setModelMenuOpen(false)
                   modelTriggerRef.current?.focus()
                 }} onEffortChange={reasoning.setEffort} thinkingMode={reasoning.thinkingMode} onThinkingModeChange={reasoning.setThinkingMode} />
-              </div>}
+              </Surface>}</AnimatePresence>
               {activeRun
                 ? <button className="studio-assistant__stop" type="button" aria-label="停止生成" onClick={stopGeneration}><StudioIcon name="stop" /></button>
                 : <button type="submit" aria-label={media ? '发送给镜头搭档' : '发送消息'} disabled={(!draft.trim() && !attachments.items.length) || isBusy || attachmentBlocked}><StudioIcon name="send" /></button>}

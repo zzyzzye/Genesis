@@ -1,4 +1,5 @@
 import { Check, RefreshCw, Search } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import type { AiProvider, AvailableModel, ThinkingMode } from '../../lib/api'
@@ -59,7 +60,7 @@ export function AgentModelPicker({ provider, models, model, loading = false, err
         <span className="agent-picker__check" aria-hidden="true">{model === item.id && <Check />}</span>
       </button>)}
     </div>
-    {preview && previewModel && !loading && !error && <ModelPriceTooltip id={previewId} model={previewModel} trigger={preview.trigger} onDismiss={closePreview} onEnter={cancelClose} onLeave={scheduleClose} />}
+    <AnimatePresence>{preview && previewModel && !loading && !error && <ModelPriceTooltip id={previewId} model={previewModel} trigger={preview.trigger} onDismiss={closePreview} onEnter={cancelClose} onLeave={scheduleClose} />}</AnimatePresence>
     {Boolean(selected?.thinking_modes?.length) && <div className="agent-reasoning">
       <span className="agent-reasoning__title">思考模式</span>
       <select aria-label="思考模式" value={thinkingMode ?? ''} disabled={disabled || loading} onChange={(event) => onThinkingModeChange?.(event.target.value === 'enabled' ? 'enabled' : event.target.value === 'disabled' ? 'disabled' : undefined)}>
