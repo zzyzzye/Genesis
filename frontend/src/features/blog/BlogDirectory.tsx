@@ -2,7 +2,7 @@ import './BlogDirectory.css'
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CornerUpLeft, Menu, PanelLeftClose, PanelLeftOpen, Search, Tag, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, CornerUpLeft, Menu, PanelLeftClose, PanelLeftOpen, Search, Tag, UserRound, X } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { getBlogPosts, getPublicBlogTags, type BlogPostPreview, type PublicBlogTag } from '../../lib/api'
 import { useModalDialog } from '../../studio/useModalDialog'
@@ -49,10 +49,10 @@ function Navigation({ tags, activeTag, loading, error, collapsed = false, onExpa
   return <>
     <nav className="portal-navigation" aria-label="博客导航">
       <span className="portal-nav-label">阅读</span>
-      <Link to="/blog#top" className={!activeTag ? 'is-active' : undefined} aria-current={!activeTag ? 'page' : undefined} aria-label="博客首页" title="博客首页" onClick={onNavigate}><BookOpen size={18} /><span>博客首页</span>{!activeTag && <span className="portal-nav-current" aria-hidden="true" />}</Link>
+      <Link to="/blog#top" className={!activeTag ? 'is-active' : undefined} aria-current={!activeTag ? 'page' : undefined} aria-label="博客首页" title="博客首页" onClick={onNavigate}><BookOpen size={18} /><span>博客首页</span></Link>
     </nav>
     <div className="portal-sidebar-tags">
-      <button className={`portal-tags-toggle${activeTag ? ' is-active' : ''}`} type="button" aria-controls={tagsId} aria-expanded={showTags} aria-label={showTags ? '收起标签列表' : '展开标签列表'} title="探索标签" onClick={() => { if (collapsed) { onExpand?.(); setTagsOpen(true) } else setTagsOpen(value => !value) }}><Tag size={18} /><span>探索标签</span><ChevronDown size={15} /></button>
+      <button className={`portal-tags-toggle${activeTag ? ' is-active' : ''}`} type="button" aria-controls={tagsId} aria-expanded={showTags} aria-label={showTags ? '收起标签列表' : '展开标签列表'} title="探索标签" onClick={() => { if (collapsed) { onExpand?.(); setTagsOpen(true) } else setTagsOpen(value => !value) }}><Tag size={18} /><span>探索标签</span></button>
       <div id={tagsId} className="portal-tags-disclosure" data-open={showTags} inert={!showTags} aria-hidden={!showTags}>
         <div className="portal-tags-disclosure-inner">
           {loading ? <p className="portal-tags-status" role="status">正在加载标签…</p> : error ? <button className="portal-tags-retry" type="button" onClick={onRetry}>标签加载失败，点击重试</button> : tags.length === 0 ? <p className="portal-tags-status">暂无标签，可浏览全部文章。</p> : <ul className="portal-tag-list" aria-label="全部标签">{tags.map(tag => <li key={tag.id}><button type="button" aria-label={`筛选标签 ${tag.name}`} aria-pressed={activeTag === tag.slug} onClick={() => { onTag(tag.slug); onNavigate?.() }}><span>{tag.name}</span><span>{tag.post_count}</span></button></li>)}</ul>}

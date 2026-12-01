@@ -58,20 +58,16 @@ body:has(.blog-portal) { min-width: 0; }
 .portal-navigation > a { position: relative; display: flex; min-height: 44px; align-items: center; gap: 13px; padding: 10px 13px; border-radius: 10px; color: var(--portal-muted, #686868); font-size: 13px; font-weight: 450; white-space: nowrap; }
 .portal-nav-label { height: 28px; overflow: hidden; padding: 0 13px 10px; color: var(--portal-muted, #686868); font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
 .portal-space-navigation { margin-top: 24px; }
-.portal-space-navigation > a::after { margin-left: auto; color: #909090; font-size: 13px; content: '↗'; }
 .portal-account-navigation { margin-top: auto; padding-top: 24px; }
 .portal-account-navigation > a:first-child { color: var(--portal-ink, #151515); }
 .portal-navigation > a.is-active { font-weight: 600; }
 .portal-navigation svg { flex: none; width: 18px; height: 18px; stroke-width: 1.6; }
 .portal-navigation > a:hover, .portal-navigation > a:focus-visible, .portal-navigation > a.is-active { background: var(--portal-hover, #ededed); color: var(--portal-ink, #151515); }
-.portal-nav-current { flex: none; width: 5px; height: 5px; margin-left: auto; border-radius: 50%; background: currentColor; }
 .portal-sidebar-tags { flex: none; overflow: hidden; margin-top: 4px; }
 .portal-tags-toggle { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 13px; padding: 10px 13px; border-radius: 10px; background: transparent; color: var(--portal-muted, #686868) !important; font-size: 13px !important; text-align: left; white-space: nowrap; }
 .portal-tags-toggle > span { flex: 1 0 auto; }
 .portal-tags-toggle > svg { flex: none; stroke-width: 1.6; }
-.portal-tags-toggle > svg:last-child { transition: transform var(--portal-motion-duration) var(--portal-motion-ease); }
-.portal-tags-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-.portal-tags-toggle:is(:hover, :focus-visible, .is-active) { background: var(--portal-hover, #ededed); color: var(--portal-ink, #151515) !important; }
+.portal-tags-toggle:is(:hover, :focus-visible, .is-active, [aria-expanded="true"]) { background: var(--portal-hover, #ededed); color: var(--portal-ink, #151515) !important; }
 .portal-tags-disclosure { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--portal-motion-duration) var(--portal-motion-ease), opacity var(--portal-motion-duration) var(--portal-motion-ease); }
 .portal-tags-disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .portal-tags-disclosure-inner { min-height: 0; overflow: hidden; }
@@ -88,8 +84,8 @@ body:has(.blog-portal) { min-width: 0; }
 /* 图标始终沿同一轴线排列，文字只淡出，不在宽度过渡中重新排版。 */
 .portal-sidebar :is(.portal-navigation > a, .portal-tags-toggle) { overflow: hidden; }
 .portal-sidebar .portal-navigation > a > span { flex-shrink: 0; }
-.portal-sidebar :is(.portal-journal-wordmark, .portal-navigation > a > span, .portal-tags-toggle > span, .portal-tags-toggle > svg:last-child, .portal-nav-label), .portal-sidebar .portal-space-navigation > a::after { opacity: 1; transition: opacity 140ms ease 100ms, transform var(--portal-motion-duration) var(--portal-motion-ease); }
-.blog-portal--collapsed .portal-sidebar :is(.portal-journal-wordmark, .portal-navigation > a > span, .portal-tags-toggle > span, .portal-tags-toggle > svg:last-child, .portal-nav-label), .blog-portal--collapsed .portal-sidebar .portal-space-navigation > a::after { opacity: 0; transition-delay: 0s; }
+.portal-sidebar :is(.portal-journal-wordmark, .portal-navigation > a > span, .portal-tags-toggle > span, .portal-nav-label) { opacity: 1; transition: opacity 140ms ease 100ms; }
+.blog-portal--collapsed .portal-sidebar :is(.portal-journal-wordmark, .portal-navigation > a > span, .portal-tags-toggle > span, .portal-nav-label) { opacity: 0; transition-delay: 0s; }
 .portal-navigation > a, .portal-tags-toggle, .portal-tag-list button { transition: background-color 140ms ease, color 140ms ease; }
 .portal-navigation > a:active, .portal-tags-toggle:active { background: #e5e5e5; }
 .portal-main { grid-column: 2; grid-row: 2; min-width: 0; padding: 30px clamp(24px, 3vw, 56px) 0; }
