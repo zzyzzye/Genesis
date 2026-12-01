@@ -249,6 +249,7 @@ export type MediaAssistantVariant = {
   onResources?: (resources: NonNullable<AiToolCall['resource']>[]) => void
   readOnly?: boolean
   status?: ReactNode
+  promptRequest?: { id: string; content: string; context: AiChatContext }
 }
 
 export function AgentAssistant({ page, editor, userId, onExecuted, media }: { page: AssistantPageContext; editor: AssistantEditorContext | null; userId?: string; onExecuted?: () => void; media?: MediaAssistantVariant }) {
@@ -317,6 +318,9 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
   const [modelsError, setModelsError] = useState('')
   const [modelsRevision, setModelsRevision] = useState(0)
   const pendingRequest = useRef<AiChatRequest | null>(null)
+  const submitting = useRef(false)
+  const handledPromptRequest = useRef<string | null>(null)
+  const retryPromptContext = useRef<{ content: string; context: AiChatContext } | null>(null)
   const modelsCache = useRef<Partial<Record<AiProvider, AvailableModel[]>>>({})
   const forceModelsRefresh = useRef(false)
   const modelsIdentity = useRef<string | null>(null)
@@ -750,6 +754,7 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
 
   function resetConversation() {
     pendingRequest.current = null
+    retryPromptContext.current = null
     ++selectionVersion.current
     streamControllerRef.current?.abort()
     setActiveRun(null)
@@ -774,10 +779,11 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
     await sendMessage(draft)
   }
 
-  async function sendMessage(answer: string) {
+  async function sendMessage(answer: string, context?: AiChatContext) {
     const content = answer.trim()
+    const requestContext = context ?? (retryPromptContext.current?.content === content ? retryPromptContext.current.context : undefined)
     const token = getStoredAuthToken(authKey)
-    if ((!content && !attachments.items.length) || isBusy || attachmentBlocked || !token) return
+    if ((!content && !attachments.items.length) || isBusy || submitting.current || attachmentBlocked || !token) return
     const selectedAttachments: AiAttachment[] = attachments.items.map(({ id, name, size, mime_type, kind }) => ({ id, name, size, mime_type, kind }))
     const nextMessages: AiChatMessage[] = [
       ...messages.filter((message) => message.content.trim().length > 0).map(({ role, content: messageContent }) => ({ role, content: messageContent })),
@@ -789,11 +795,13 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
     }
     const retainedMessages = messages.filter((message) => message.content.trim().length > 0 || message.attachments?.length || message.proposals?.length || message.status)
     const previousRequest = pendingRequest.current
-    if (previousRequest && (previousRequest.messages[0]?.content !== content || previousRequest.provider !== provider || previousRequest.model !== (model || undefined))) {
+    if (previousRequest && (previousRequest.messages[0]?.content !== content || previousRequest.provider !== provider || previousRequest.model !== (model || undefined)
+      || requestContext && JSON.stringify(previousRequest.context) !== JSON.stringify(requestContext))) {
       setError('上次提交结果尚未确认，请先重新打开助手核对会话，再发起不同请求。')
       return
     }
     const assistantMessageIndex = retainedMessages.length + 1
+    submitting.current = true
     scrollToLatest()
     setMessages([...retainedMessages, { role: 'user', content, attachments: selectedAttachments }, { role: 'assistant', content: '', timing: { startedAt: Date.now() } }])
     setDraft('')
@@ -821,7 +829,7 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
         reasoning_effort: reasoning.effort,
         thinking_mode: reasoning.thinkingMode,
         execution_mode: media?.readOnly ? 'approval_required' : executionMode,
-        context: media?.context ?? {
+        context: requestContext ?? media?.context ?? {
           module: 'blog',
           route: page.route,
           section: page.section,
@@ -838,6 +846,7 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
       pendingRequest.current = body
       const run = await createAiChatRun(token, body)
       pendingRequest.current = null
+      retryPromptContext.current = null
       setActiveRun({ id: run.id, assistantMessageIndex })
       attachments.clear(id)
       setStreamStatus('正在生成…')
@@ -847,10 +856,32 @@ export function AgentAssistant({ page, editor, userId, onExecuted, media }: { pa
       setStreamStatus(null)
       setMessages((current) => current.slice(0, assistantMessageIndex - 1))
       setDraft(content)
+      retryPromptContext.current = requestContext ? { content, context:requestContext } : null
     } finally {
+      submitting.current = false
       setIsStarting(false)
     }
   }
+
+  const requestPromptPolish = useEffectEvent((request: NonNullable<MediaAssistantVariant['promptRequest']>) => {
+    setIsOpen(true)
+    setHistoryOpen(false)
+    if (media?.readOnly) { setError('只读画布不能润色并修改提示词。'); return }
+    if (conversationId && hydrated.current !== conversationId) { setError('历史对话尚未恢复，请先重试读取，再点击润色。'); return }
+    if (isBusy || submitting.current) { setError('镜头搭档正在处理请求，请完成或停止后再次点击润色。'); return }
+    if (draft.trim() || attachments.items.length) { setError('助手中有未发送的内容，请先发送或清空，再点击润色。'); return }
+    if (!getStoredAuthToken(authKey)) { setError('登录状态已失效，请重新登录后润色。'); return }
+    void sendMessage(request.content, request.context)
+  })
+  useEffect(() => {
+    const request = media?.promptRequest
+    if (!request || handledPromptRequest.current === request.id) return
+    // 先打开并恢复现有模型和对话，避免把润色发进尚未恢复的运行中会话。
+    if (!isOpen) { setIsOpen(true); setHistoryOpen(false); return }
+    if (modelsLoading || conversationLoading || conversationId && hydrated.current !== conversationId && !historyError) return
+    handledPromptRequest.current = request.id
+    requestPromptPolish(request)
+  }, [media?.promptRequest, isOpen, modelsLoading, conversationLoading, conversationId, historyError])
 
   function handleSuggestion(suggestion: string) {
     setDraft(suggestion)

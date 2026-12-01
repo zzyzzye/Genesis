@@ -59,6 +59,7 @@ type CanvasNodeData = {
   frame: VideoFrame
   zoom: number
   onTextChange: (id: string, text: string) => void
+  onPolishPrompt?: (node: Node) => void
   onPatch: (id: string, patch: Partial<Node>, record?: boolean) => void
   onOpenAssets: () => void
   onOpenNodeAssets: (id: string, kind: 'image' | 'audio' | 'video') => void
@@ -279,6 +280,7 @@ function GenerationNodeComposer({ id, data }: { id: string; data: CanvasNodeData
       <div className="media-video-composer-top">
         <button type="button" onClick={() => fileInput.current?.click()}><Upload size={14} />上传</button>
         <button type="button" onClick={() => data.onOpenNodeAssets(id, isImage ? 'image' : isAudio ? 'audio' : 'video')}>作品素材</button>
+        {(isImage || isVideo) && data.onPolishPrompt && <button type="button" disabled={!node.text.trim()} title={node.text.trim() ? '让镜头搭档润色当前提示词，保留原意与引用' : '先填写提示词，再使用 AI 润色'} onClick={() => data.onPolishPrompt?.(node)}>AI 润色</button>}
       </div>
       {data.references.length > 0 && <div className="media-node-references" aria-label="连入参考">{data.references.map(({ node: source, asset }, index) => {
         const name = source.name || asset?.name || source.text.slice(0, 40) || '空节点'
@@ -391,7 +393,7 @@ function ReadOnlyNode({ data }: NodeProps<CanvasFlowNode>) {
 const MemoReadOnlyNode = memo(ReadOnlyNode)
 const readOnlyNodeTypes = Object.fromEntries(Object.keys(nodeTypes).map(type => [type, MemoReadOnlyNode]))
 const edgeTypes = { reference: CanvasReferenceEdge }
-export function ProjectCanvas({ projectId, userId, onAgentNodeChange, onAgentCanvasApplyChange, onAgentActionsChange }: { projectId: string; userId: string; onAgentNodeChange?: (node: MediaAssistantNode | null) => void; onAgentCanvasApplyChange?: (apply: ((plan: MediaCanvasPlan) => void) | null) => void; onAgentActionsChange?: (actions: MediaCanvasActions | null) => void }) {
+export function ProjectCanvas({ projectId, userId, onAgentNodeChange, onAgentCanvasApplyChange, onAgentActionsChange, onPolishPrompt }: { projectId: string; userId: string; onAgentNodeChange?: (node: MediaAssistantNode | null) => void; onAgentCanvasApplyChange?: (apply: ((plan: MediaCanvasPlan) => void) | null) => void; onAgentActionsChange?: (actions: MediaCanvasActions | null) => void; onPolishPrompt?: (node: Node) => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   const canvas = useCanvas(projectId, userId)
@@ -663,6 +665,7 @@ export function ProjectCanvas({ projectId, userId, onAgentNodeChange, onAgentCan
       frame: documentFrame,
       zoom: documentViewport.zoom,
       onTextChange: updateText,
+      onPolishPrompt,
       onPatch: patchNode,
       onOpenAssets: openAssets,
       onOpenNodeAssets: openNodeAssets,
@@ -673,7 +676,7 @@ export function ProjectCanvas({ projectId, userId, onAgentNodeChange, onAgentCan
       editorOpen: selected.length === 1 && selected[0] === node.id && !nodeMenu && !contextMenu,
       onCloseEditor: closeEditor,
     },
-  }))), [assets, assetsLoading, beginInteraction, documentNodes, documentFrame, documentViewport.zoom, referenceIndex, reconcileNodes, closeEditor, canvas.save, changeReference, contextMenu, convertToVideo, draggingNode, endInteraction, nodeMenu, onGenerationTask, openAssets, openNodeAssets, patchNode, projectId, selected, selectedIds, updateText, uploadNodeAsset])
+  }))), [assets, assetsLoading, beginInteraction, documentNodes, documentFrame, documentViewport.zoom, referenceIndex, reconcileNodes, closeEditor, canvas.save, changeReference, contextMenu, convertToVideo, draggingNode, endInteraction, nodeMenu, onGenerationTask, onPolishPrompt, openAssets, openNodeAssets, patchNode, projectId, selected, selectedIds, updateText, uploadNodeAsset])
 
   const flowEdges = useMemo<FlowEdge[]>(() => canvas.document.edges.map((edge) => ({
     ...edge,

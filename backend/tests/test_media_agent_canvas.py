@@ -21,7 +21,7 @@ from genesis_api.identity.models import User, UserRole
 from genesis_api.media import image
 from genesis_api.media.agent import tools as media_tools
 from genesis_api.media.models import MediaAsset, MediaProject, ProjectAsset
-from genesis_api.media.schemas import CanvasDocument
+from genesis_api.media.schemas import CanvasDocument, CanvasEdge
 
 type CanvasTools = tuple[UUID, UUID, list[UUID], sessionmaker[Session]]
 
@@ -160,6 +160,45 @@ def test_asset_tools_link_only_owned_library_assets(canvas_tools: CanvasTools) -
         assert session.get(ProjectAsset, (project_id, ids[0])) is not None
         assert session.get(ProjectAsset, (project_id, ids[1])) is None
     assert "有效的业务用户身份" in asyncio.run(tools["reference_media_asset"].ainvoke(args))
+
+
+def test_prompt_edit_round_trip_preserves_canvas_settings(canvas_tools: CanvasTools) -> None:
+    """Agent 读回再润色时保留自定义画幅、视口、参考及其他节点。"""
+    actor, project_id, ids, sessions = canvas_tools
+    tools = {entry.name: entry for entry in media_tools.build_media_tools(Settings(), review=False)}
+    with sessions() as session:
+        project = session.get(MediaProject, project_id)
+        assert project is not None
+        original = CanvasDocument.model_validate(project.canvas)
+        original.background = "lines"
+        original.frame.width, original.frame.height = 1080, 1920
+        original.viewport.x, original.viewport.y, original.viewport.zoom = 123, -456, 0.75
+        original.nodes[0].text = f"雨夜 @[图片](ref:{ids[1]})"
+        original.nodes[0].generation.model = "synthetic"
+        original.edges = [CanvasEdge(id=uuid4(), source=ids[1], target=ids[0])]
+        project.canvas = original.model_dump(mode="json")
+        session.commit()
+    with agent_invocation_context(actor, "member", "media"):
+        snapshot = asyncio.run(tools["get_media_canvas"].ainvoke({"project_id": str(project_id)}))
+        updated = CanvasDocument.model_validate(snapshot)
+        updated.nodes[0].text = f"雨夜街灯下的人物特写，保留自然光线。@[图片](ref:{ids[1]})"
+        result = asyncio.run(
+            tools["edit_media_canvas"].ainvoke(
+                {
+                    "project_id": str(project_id),
+                    "expected_version": snapshot["version"],
+                    "document": updated.model_dump(mode="json"),
+                }
+            )
+        )
+        assert result["version"] == snapshot["version"] + 1
+    with sessions() as session:
+        project = session.get(MediaProject, project_id)
+        assert project is not None
+        saved = CanvasDocument.model_validate(project.canvas)
+        assert saved.nodes[0].text == updated.nodes[0].text
+        saved.nodes[0].text = original.nodes[0].text
+        assert saved == original
 
 
 def test_edit_canvas_validates_graph_version_and_supports_replay(canvas_tools: CanvasTools) -> None:

@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { AiToolCall } from '../../lib/api'
 import { AgentAssistant } from '../../features/agent/AgentAssistant'
 import { accountAuthTokenKey } from '../../lib/auth'
-import type { Document, GenerationSettings } from './api'
+import type { Document, GenerationSettings, Node } from './api'
 
 type MediaAssistantPage = 'projects' | 'project' | 'canvas' | 'assets'
 export type MediaGenerationResource = NonNullable<AiToolCall['resource']>
 export type MediaCanvasActions = { readOnly?: boolean; save: () => Promise<void>; getDocument: () => Document; attachImageTask: (resource: MediaGenerationResource) => Promise<void>; syncNodeNames?: () => Promise<void>; syncCanvas?: () => Promise<void> }
 export type MediaAssistantNode = { id: string; type: string; name: string; text: string; assetId: string | null; durationSeconds?: number; model?: string; mode?: string }
+export type MediaPromptRequest = { id: string; projectId: string; node: Node }
 type MediaCanvasOperation =
   | { action: 'add_image_generation'; name: string; text: string }
   | { action: 'add_video'; name: string; text: string; duration_seconds: number; model?: string; generation?: GenerationSettings; connect_from_id?: string; connect_from_ids?: string[] }
@@ -30,7 +31,7 @@ const pageLabels: Record<MediaAssistantPage, string> = { projects: '作品列表
 const nodeTypeLabels: Record<string, string> = { video: '生视频节点', image_generation: '生图节点', audio_generation: '生音频节点', video_asset: '视频节点', image: '图片节点', audio: '音频节点', note: '便签', text: '文本', shape: '形状', asset: '素材', group: '分组' }
 
 function nodeLabel(node: MediaAssistantNode) { return node.name.trim() || node.text.trim().slice(0, 24) || nodeTypeLabels[node.type] || '节点' }
-export function MediaAssistant({ userId, attachmentsAllowed, page, projectId, selectedNode, canvasActions }: {
+export function MediaAssistant({ userId, attachmentsAllowed, page, projectId, selectedNode, canvasActions, promptRequest }: {
   userId: string
   attachmentsAllowed: boolean
   page: MediaAssistantPage
@@ -38,6 +39,7 @@ export function MediaAssistant({ userId, attachmentsAllowed, page, projectId, se
   selectedNode: MediaAssistantNode | null
   onApplyCanvasPlan?: (plan: MediaCanvasPlan) => void
   canvasActions?: MediaCanvasActions | null
+  promptRequest?: MediaPromptRequest | null
 }) {
   const [canvasResources, setCanvasResources] = useState<Record<string, MediaGenerationResource>>({})
   const attachedResources = useRef(new Set<string>())
@@ -69,6 +71,7 @@ export function MediaAssistant({ userId, attachmentsAllowed, page, projectId, se
   }, [canvasActions, canvasResources, projectId, syncAttempt])
   const [dismissedNodeId, setDismissedNodeId] = useState<string | null>(null)
   const discussionNode = selectedNode?.id === dismissedNodeId ? null : selectedNode
+  const polish = page === 'canvas' && promptRequest?.projectId === projectId ? promptRequest : null
   const collectResources = (resources: MediaGenerationResource[]) => {
     setCanvasResources(current => resources.every(resource => current[resource.id]) ? current : { ...current, ...Object.fromEntries(resources.map(resource => [resource.id, resource])) })
   }
@@ -84,6 +87,15 @@ export function MediaAssistant({ userId, attachmentsAllowed, page, projectId, se
     beforeSubmit: page === 'canvas' ? async () => {
       if (!canvasActions) throw new Error('画布尚未就绪，请稍后再试。')
       await canvasActions.save()
+    } : undefined,
+    promptRequest: polish ? {
+      id: polish.id,
+      content: `请润色当前作品中节点「${polish.node.name || nodeTypeLabels[polish.node.type]}」的提示词。只修改该节点的提示词，保留原意和全部 @ 引用，不改模型、参数或连线，不提交图片、视频生成。`,
+      context: {
+        module: 'media', route: window.location.pathname, page_type: 'canvas',
+        selected_node: { id:polish.node.id, type:polish.node.type, name:polish.node.name, text:polish.node.text, asset_id:polish.node.asset_id, duration_seconds:polish.node.duration_seconds, model:polish.node.generation?.model, mode:polish.node.generation?.mode },
+        page: { project_id:polish.projectId, area:pageLabels.canvas, read_only:canvasActions?.readOnly ?? null },
+      },
     } : undefined,
     onToolCalls: calls => {
       collectResources(calls.flatMap(call => call.status === 'succeeded' && call.resource?.module === 'media' && call.resource.parent_id ? [call.resource] : []))

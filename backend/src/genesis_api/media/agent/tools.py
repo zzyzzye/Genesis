@@ -91,13 +91,16 @@ def build_media_tools(settings: Settings, *, review: bool = True) -> list[BaseTo
             project_id: 页面上下文中的作品 ID。
 
         Returns:
-            作品版本、全部节点和连线；不包含浏览器尚未保存的编辑。
+            作品版本、全部节点、连线、背景、画幅与视口；不包含浏览器尚未保存的编辑。
         """
         version, document, source_kinds = await asyncio.to_thread(read_canvas, project_id)
         references = {node.id: image.reference_nodes(document, node.id) for node in document.nodes}
         return {
             "project_id": str(project_id),
             "version": version,
+            "background": document.background,
+            "frame": document.frame.model_dump(mode="json"),
+            "viewport": document.viewport.model_dump(mode="json"),
             "nodes": [
                 {
                     **node.model_dump(mode="json"),
