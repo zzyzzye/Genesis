@@ -1,7 +1,7 @@
 import './BlogDirectory.css'
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { motion } from 'motion/react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CornerUpLeft, Menu, PanelLeftClose, PanelLeftOpen, Search, Tag, UserRound, X } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { getBlogPosts, getPublicBlogTags, type BlogPostPreview, type PublicBlogTag } from '../../lib/api'
@@ -42,17 +42,22 @@ function JournalBrand({ onNavigate }: { onNavigate?: () => void }) {
   </Link>
 }
 
-function Navigation({ tags, activeTag, error, onTag, onRetry, onNavigate }: { tags: PublicBlogTag[]; activeTag: string; error: boolean; onTag: (slug: string) => void; onRetry: () => void; onNavigate?: () => void }) {
+function Navigation({ tags, activeTag, loading, error, collapsed = false, onExpand, onTag, onRetry, onNavigate }: { tags: PublicBlogTag[]; activeTag: string; loading: boolean; error: boolean; collapsed?: boolean; onExpand?: () => void; onTag: (slug: string) => void; onRetry: () => void; onNavigate?: () => void }) {
   const [tagsOpen, setTagsOpen] = useState(false)
+  const tagsId = useId()
+  const showTags = tagsOpen && !collapsed
   return <>
     <nav className="portal-navigation" aria-label="博客导航">
       <span className="portal-nav-label">阅读</span>
-      <Link to="/blog#top" className="is-active" aria-current="page" aria-label="博客首页" title="博客首页" onClick={onNavigate}><BookOpen size={18} /><span>博客首页</span><span className="portal-nav-current" aria-hidden="true" /></Link>
+      <Link to="/blog#top" className={!activeTag ? 'is-active' : undefined} aria-current={!activeTag ? 'page' : undefined} aria-label="博客首页" title="博客首页" onClick={onNavigate}><BookOpen size={18} /><span>博客首页</span>{!activeTag && <span className="portal-nav-current" aria-hidden="true" />}</Link>
     </nav>
     <div className="portal-sidebar-tags">
-      <button className="portal-tags-toggle" type="button" aria-expanded={tagsOpen} aria-label={tagsOpen ? '收起标签列表' : '展开标签列表'} onClick={() => setTagsOpen(value => !value)}><Tag size={17} /><span>探索标签</span><ChevronDown size={15} /></button>
-      {tagsOpen && <ul className="portal-tag-list" aria-label="全部标签">{tags.map(tag => <li key={tag.id}><button type="button" aria-label={`筛选标签 ${tag.name}`} aria-pressed={activeTag === tag.slug} onClick={() => { onTag(tag.slug); onNavigate?.() }}><span>{tag.name}</span><span>{tag.post_count}</span></button></li>)}</ul>}
-      {error && <button className="portal-tags-retry" type="button" onClick={onRetry}>重新加载标签</button>}
+      <button className={`portal-tags-toggle${activeTag ? ' is-active' : ''}`} type="button" aria-controls={tagsId} aria-expanded={showTags} aria-label={showTags ? '收起标签列表' : '展开标签列表'} title="探索标签" onClick={() => { if (collapsed) { onExpand?.(); setTagsOpen(true) } else setTagsOpen(value => !value) }}><Tag size={18} /><span>探索标签</span><ChevronDown size={15} /></button>
+      <div id={tagsId} className="portal-tags-disclosure" data-open={showTags} inert={!showTags} aria-hidden={!showTags}>
+        <div className="portal-tags-disclosure-inner">
+          {loading ? <p className="portal-tags-status" role="status">正在加载标签…</p> : error ? <button className="portal-tags-retry" type="button" onClick={onRetry}>标签加载失败，点击重试</button> : tags.length === 0 ? <p className="portal-tags-status">暂无标签，可浏览全部文章。</p> : <ul className="portal-tag-list" aria-label="全部标签">{tags.map(tag => <li key={tag.id}><button type="button" aria-label={`筛选标签 ${tag.name}`} aria-pressed={activeTag === tag.slug} onClick={() => { onTag(tag.slug); onNavigate?.() }}><span>{tag.name}</span><span>{tag.post_count}</span></button></li>)}</ul>}
+        </div>
+      </div>
     </div>
     <nav className="portal-navigation portal-space-navigation" aria-label="其他空间">
       <span className="portal-nav-label">其他空间</span>
@@ -69,7 +74,8 @@ function MobileNavigation({ onClose, children }: { onClose: () => void; children
   const close = useRef<HTMLButtonElement>(null)
   const dialog = useModalDialog(close)
   const reducedMotion = useLiveReducedMotion()
-  return <motion.dialog ref={dialog} className="portal-mobile-navigation" aria-label="博客导航菜单" initial={reducedMotion ? false : { opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: reducedMotion ? 0 : motionTiming.blogSidebar, ease: motionTiming.ease }} onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose() }}><div className="portal-mobile-navigation-surface"><header><JournalBrand onNavigate={onClose} /><button ref={close} type="button" aria-label="关闭博客导航" onClick={onClose}><X size={20} /></button></header>{children}</div></motion.dialog>
+  const present = useIsPresent()
+  return <motion.dialog ref={dialog} id="blog-mobile-navigation" className="portal-mobile-navigation" aria-label="博客导航菜单" inert={!present} aria-hidden={!present || undefined} data-exiting={!present || undefined} initial={reducedMotion ? false : { x: '-100%' }} animate={{ x: 0 }} exit={{ x: reducedMotion ? 0 : '-100%' }} transition={{ duration: reducedMotion ? 0 : present ? motionTiming.blogSidebar : motionTiming.quick, ease: motionTiming.ease }} onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }}><div className="portal-mobile-navigation-surface"><header><JournalBrand onNavigate={onClose} /><button ref={close} type="button" aria-label="关闭博客导航" onClick={onClose}><X size={20} /></button></header>{children}</div></motion.dialog>
 }
 
 export function BlogDirectory() {
@@ -83,6 +89,7 @@ export function BlogDirectory() {
   const [state, setState] = useState<DirectoryState>({ key: requestKey, status: 'loading', items: [], total: 0 })
   const [topics, setTopics] = useState<PublicBlogTag[]>([])
   const [tagsError, setTagsError] = useState(false)
+  const [tagsLoading, setTagsLoading] = useState(true)
   const [tagsRetry, setTagsRetry] = useState(0)
   const [retry, setRetry] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
@@ -166,10 +173,12 @@ export function BlogDirectory() {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setTagsError(false)
+      setTagsLoading(true)
       void getPublicBlogTags(controller.signal).then(data => {
         if (!Array.isArray(data)) throw new Error('标签数据格式不正确')
         if (!controller.signal.aborted) setTopics(data)
       }).catch(() => { if (!controller.signal.aborted) setTagsError(true) })
+        .finally(() => { if (!controller.signal.aborted) setTagsLoading(false) })
     }, 0)
     return () => { clearTimeout(timer); controller.abort() }
   }, [tagsRetry])
@@ -192,14 +201,14 @@ export function BlogDirectory() {
     setParams(next); heading.current?.scrollIntoView({ block: 'start' })
   }
 
-  const navigation = (onNavigate?: () => void) => <Navigation tags={topics} activeTag={activeTag} error={tagsError} onTag={filter} onRetry={() => setTagsRetry(value => value + 1)} onNavigate={onNavigate} />
+  const navigation = (onNavigate?: () => void) => <Navigation tags={topics} activeTag={activeTag} loading={tagsLoading} error={tagsError} collapsed={!onNavigate && collapsed} onExpand={() => setCollapsed(false)} onTag={filter} onRetry={() => setTagsRetry(value => value + 1)} onNavigate={onNavigate} />
 
   return <div className={`blog-portal${collapsed ? ' blog-portal--collapsed' : ''}`} id="top" style={{ '--portal-motion-duration': `${motionTiming.blogSidebar}s`, '--portal-motion-ease': `cubic-bezier(${motionTiming.ease.join(',')})` } as CSSProperties}>
     <BlogHero />
     <div className="portal-reading-layout" ref={readingArea}>
     <header className="portal-directory-header">
       <div className="portal-header-location">
-        <button className="portal-sidebar-toggle" type="button" aria-label={mobile ? '打开博客导航' : collapsed ? '展开博客侧栏' : '收起博客侧栏'} title={mobile ? '打开导航' : collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={mobile ? mobileOpen : !collapsed} onClick={() => { if (mobile) setMobileOpen(true); else setCollapsed(value => !value) }}>{mobile ? <Menu size={20} /> : collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}</button>
+        <button className="portal-sidebar-toggle" type="button" aria-controls={mobile ? 'blog-mobile-navigation' : 'blog-sidebar'} aria-label={mobile ? '打开博客导航' : collapsed ? '展开博客侧栏' : '收起博客侧栏'} title={mobile ? '打开导航' : collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={mobile ? mobileOpen : !collapsed} onClick={() => { if (mobile) setMobileOpen(true); else setCollapsed(value => !value) }}>{mobile ? <Menu size={20} /> : collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}</button>
         <nav className="portal-breadcrumb" aria-label="当前位置"><Link to="/blog#top">博客</Link><ChevronRight size={13} aria-hidden="true" /><span aria-current="page">{query ? '搜索结果' : activeTag ? '标签筛选' : '文章'}</span></nav>
         <div className="portal-mobile-brand"><JournalBrand /></div>
       </div>
@@ -209,7 +218,7 @@ export function BlogDirectory() {
         <Link className="portal-directory-account" to="/account" aria-label="打开账户" title="打开账户"><UserRound size={19} /></Link>
       </div>
     </header>
-    <aside className="portal-sidebar" aria-label="博客侧栏"><JournalBrand />{navigation()}</aside>
+    <aside id="blog-sidebar" className="portal-sidebar" aria-label="博客侧栏"><JournalBrand />{navigation()}</aside>
     <main className="portal-main">
       {feature && <section key={feature.id} className="portal-featured" aria-label="精选文章">
         <div className="portal-featured-copy"><Author post={feature} /><div className="portal-featured-topics">{feature.tags.map(tag => tag.name).join(' · ') || (feature.categories ?? (feature.category ? [feature.category] : [])).map(category => category.name).join(' · ') || '精选文章'}</div><h2>{feature.title}</h2>{feature.excerpt && <p>{feature.excerpt}</p>}<div className="portal-featured-actions"><Link to={`/articles/${encodeURIComponent(feature.slug)}`} state={{ blogReturnTo: returnTo }} aria-label={`阅读全文 ${feature.title}`}>阅读全文 <ArrowRight size={19} /></Link>{featured.length > 1 && <div className="portal-featured-pages"><button type="button" aria-label="精选文章：上一篇" disabled={featuredIndex === 0} onClick={() => setFeaturedIndex(value => Math.max(0, value - 1))}><ArrowLeft size={20} /></button><button type="button" aria-label="精选文章：下一篇" disabled={featuredIndex >= featured.length - 1} onClick={() => setFeaturedIndex(value => Math.min(featured.length - 1, value + 1))}><ArrowRight size={20} /></button></div>}</div></div>
@@ -239,6 +248,6 @@ export function BlogDirectory() {
     </main>
     </div>
     {searchOpen && <BlogSearch initialQuery={query} onClose={() => setSearchOpen(false)} onSearch={search} />}
-    {mobileOpen && <MobileNavigation onClose={() => setMobileOpen(false)}>{navigation(() => setMobileOpen(false))}</MobileNavigation>}
+    <AnimatePresence>{mobileOpen && <MobileNavigation onClose={() => setMobileOpen(false)}>{navigation(() => setMobileOpen(false))}</MobileNavigation>}</AnimatePresence>
   </div>
 }
