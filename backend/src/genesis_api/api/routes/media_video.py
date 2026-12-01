@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+import httpx
 import jwt
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -12,6 +13,7 @@ from genesis_api.core.config import get_settings
 from genesis_api.core.uploads import media_filename, media_suffix
 from genesis_api.media import catalog, service, video
 from genesis_api.media.models import VideoGeneration
+from genesis_api.media.video_diagnostics import refresh_diagnostic
 
 router = APIRouter()
 
@@ -66,6 +68,36 @@ def video_task(
     if task is None or task.owner_id != user.id or task.project_id != project_id:
         raise HTTPException(404, "视频任务不存在")
     return video.task_data(task)
+
+
+@router.post("/projects/{project_id}/video-generations/{task_id}/refresh")
+async def refresh_video_task(
+    project_id: UUID, task_id: UUID, user: CurrentUserDependency, session: SessionDependency
+) -> dict[str, object]:
+    """刷新已有任务并核对失败原因，不重提生成或重复扣费。"""
+    service.project_for(session, user.id, project_id)
+    task = session.scalar(
+        select(VideoGeneration)
+        .where(
+            VideoGeneration.id == task_id,
+            VideoGeneration.owner_id == user.id,
+            VideoGeneration.project_id == project_id,
+        )
+        .with_for_update()
+    )
+    if task is None:
+        raise HTTPException(404, "视频任务不存在")
+    settings = get_settings()
+    try:
+        await video.refresh_task(task, session, settings)
+    except (httpx.HTTPError, ValueError, HTTPException):
+        session.rollback()
+        return {
+            **video.task_data(task),
+            "diagnostic": "视频状态暂不可用，已保留上次结果，请稍后刷新。",
+        }
+    diagnostic = await refresh_diagnostic(task, session, settings)
+    return {**video.task_data(task), "diagnostic": diagnostic}
 
 
 @router.post("/projects/{project_id}/video-generations", status_code=202)

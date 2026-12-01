@@ -10,7 +10,7 @@ import { GenerationModelPicker } from './GenerationModelPicker'
 export type VideoModel = { id: string; description?: string; pricing?: ModelPricePreview | null }
 type ModelList = { configured: boolean; references_ready: boolean; models: VideoModel[]; billing_required?: boolean }
 const generationCatalog = createModelCatalogCache<ModelList>(Infinity)
-export type GenerationTask = { id: string; node_id: string; status: string; progress: number; error: string; asset_id: string | null; asset_ids?: string[]; generation?: GenerationSettings | null; billing?: BillingOperation | null }
+export type GenerationTask = { id: string; node_id: string; status: string; progress: number; error: string; diagnostic?: string; asset_id: string | null; asset_ids?: string[]; generation?: GenerationSettings | null; billing?: BillingOperation | null }
 type Task = GenerationTask
 const running = (status: string) => ['submitting', 'queued', 'processing', 'downloading'].includes(status)
 

@@ -25,6 +25,7 @@ from genesis_api.agent.context import agent_invocation_context
 from genesis_api.api.dependencies import get_current_user
 from genesis_api.api.routes import media_video
 from genesis_api.api.routes.media import router
+from genesis_api.billing.models import BillingOperation, UpstreamCharge
 from genesis_api.core.access_logging import MediaReferenceLogFilter
 from genesis_api.core.config import Settings
 from genesis_api.database.base import Base
@@ -34,6 +35,7 @@ from genesis_api.llm.catalog import model_catalog
 from genesis_api.media import service, video
 from genesis_api.media.agent import tools as media_tools
 from genesis_api.media.models import MediaAsset, VideoGeneration
+from genesis_api.media.video_diagnostics import error_summary
 
 
 @dataclass
@@ -53,6 +55,11 @@ class VideoFixture:
     mime: str = "video/mp4"
     content: bytes = b"test-video-content"
     reference_ok: bool = True
+    create_error: dict[str, Any] | None = None
+    poll_error: dict[str, Any] = field(default_factory=dict)
+    log_rows: list[dict[str, Any]] = field(default_factory=list)
+    log_code: int = 200
+    log_pages: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
 
 
 @pytest.mark.anyio
@@ -141,6 +148,19 @@ async def fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncGener
 
             def respond(request: httpx.Request) -> httpx.Response:
                 state.requests.append(request)
+                if request.url.path in ("/api/log/self", "/api/log/token"):
+                    rows = state.log_pages.get(
+                        int(request.url.params.get("p", "1")), state.log_rows
+                    )
+                    return httpx.Response(
+                        state.log_code,
+                        json={
+                            "success": True,
+                            "data": {"items": rows, "total": 200}
+                            if request.url.path.endswith("self")
+                            else rows,
+                        },
+                    )
                 if request.url.host == "serenova.cn":
                     assert request.headers.get("Authorization") is None
                     return httpx.Response(
@@ -169,7 +189,9 @@ async def fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncGener
                     if state.timeout:
                         raise httpx.ReadTimeout("测试超时")
                     return httpx.Response(
-                        state.create_code, json={"task_id": "task_public", "id": "internal-id"}
+                        state.create_code,
+                        headers={"x-oneapi-request-id": "synthetic-request-id"},
+                        json=state.create_error or {"task_id": "task_public", "id": "internal-id"},
                     )
                 if request.url.host == "media.yyapi.cloud":
                     return httpx.Response(
@@ -181,6 +203,7 @@ async def fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncGener
                         "id": "must-not-replace-public-id",
                         "status": state.status,
                         "progress": 42,
+                        **state.poll_error,
                     },
                 )
 
@@ -720,6 +743,146 @@ async def test_provider_rejection_and_directory_failure(fixture: VideoFixture) -
     state.settings.video_api_key = None
     with pytest.raises(HTTPException):
         await video.available_models(state.settings)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"detail": "视频数量超过上限：本次请求 1 个，当前模型不支持视频"},
+        {"error": {"message": "视频数量超过上限：本次请求 1 个，当前模型不支持视频"}},
+    ],
+)
+async def test_video_displays_structured_rejection(
+    fixture: VideoFixture, payload: dict[str, Any]
+) -> None:
+    fixture.create_code = 400
+    fixture.create_error = payload
+    created = (await submit(fixture)).json()
+    assert created["error"] == "视频数量超过上限：本次请求 1 个，当前模型不支持视频"
+    assert created["status"] == "failed"
+
+
+@pytest.mark.anyio
+async def test_video_poll_preserves_failure_detail(fixture: VideoFixture) -> None:
+    created = (await submit(fixture)).json()
+    task = fixture.session.get(VideoGeneration, UUID(created["id"]))
+    assert task is not None
+    fixture.status = "failed"
+    fixture.poll_error = {"error": {"message": "参考视频时长超限"}}
+    await video.refresh_task(task, fixture.session, fixture.settings)
+    assert task.status == "failed" and task.error == "参考视频时长超限"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("control", [False, True])
+async def test_refresh_matches_only_own_request_log(fixture: VideoFixture, control: bool) -> None:
+    fixture.create_code = 400
+    created = (await submit(fixture)).json()
+    fixture.settings.yyapi_access_token = SecretStr("synthetic-console-key") if control else None
+    fixture.log_rows = [
+        {"type": 5, "request_id": "another-request", "content": "别人的错误"},
+        {
+            "type": 5,
+            "request_id": "synthetic-request-id",
+            "content": 'status_code=400, {"detail":"视频数量超过上限：'
+            '本次请求 1 个，当前模型不支持视频"}',
+        },
+    ]
+    response = await fixture.client.post(
+        f"projects/{fixture.project_id}/video-generations/{created['id']}/refresh"
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "failed"
+    assert result["error"] == "视频数量超过上限：本次请求 1 个，当前模型不支持视频"
+    assert result["diagnostic"] == "已匹配上游错误日志。"
+    log_request = next(r for r in fixture.requests if "/api/log/" in r.url.path)
+    assert log_request.url.path == ("/api/log/self" if control else "/api/log/token")
+    assert sum(r.method == "POST" for r in fixture.requests) == 1
+    assert "synthetic-console-key" not in response.text and "别人的错误" not in response.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "case", ["missing", "success", "unavailable", "no-id", "unknown", "pages", "foreign"]
+)
+async def test_log_refresh_is_conservative(fixture: VideoFixture, case: str) -> None:
+    fixture.create_code = 400
+    created = (await submit(fixture)).json()
+    task = fixture.session.get(VideoGeneration, UUID(created["id"]))
+    assert task is not None
+    original = task.error
+    if case in ("success", "unknown"):
+        task.status = "unknown"
+        fixture.session.commit()
+        fixture.log_rows = [
+            {
+                "type": 2 if case == "success" else 5,
+                "request_id": "synthetic-request-id",
+                "content": '{"detail":"不支持视频"}',
+            }
+        ]
+    if case == "unavailable":
+        fixture.log_code = 503
+    if case == "no-id":
+        charge = fixture.session.scalar(
+            select(UpstreamCharge)
+            .join(BillingOperation)
+            .where(BillingOperation.source_id == task.id)
+        )
+        assert charge is not None
+        charge.request_id = None
+        fixture.session.commit()
+    if case == "pages":
+        fixture.settings.yyapi_access_token = SecretStr("synthetic-console-key")
+        fixture.log_pages = {
+            1: [{"request_id": "unrelated", "type": 5, "content": "不可使用"}] * 100,
+            2: [
+                {
+                    "request_id": "synthetic-request-id",
+                    "type": 5,
+                    "content": '{"detail":"分页匹配"}',
+                }
+            ],
+        }
+    if case == "foreign":
+        task.owner_id = uuid4()
+        fixture.session.commit()
+    response = await fixture.client.post(
+        f"projects/{fixture.project_id}/video-generations/{created['id']}/refresh"
+    )
+    if case == "foreign":
+        assert response.status_code == 404
+        assert not any("/api/log/" in r.url.path for r in fixture.requests)
+        return
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == ("unknown" if case == "success" else "failed")
+    assert result["error"] == (
+        "不支持视频" if case == "unknown" else "分页匹配" if case == "pages" else original
+    )
+    assert result["diagnostic"]
+    assert sum(r.method == "POST" for r in fixture.requests) == 1
+
+
+def test_video_error_summary_redacts_credentials_and_ignores_html() -> None:
+    result = error_summary(
+        {
+            "error": {
+                "message": "参数无效 Bearer synthetic-key https://example.test?token=secret "
+                "user@example.test password=hidden"
+            }
+        }
+    )
+    assert "参数无效" in result
+    assert all(value not in result for value in ("synthetic-key", "example.test", "hidden"))
+    assert (
+        error_summary({"detail": "configured-secret 不支持"}, secrets=("configured-secret",))
+        == "[已隐藏] 不支持"
+    )
+    assert error_summary({"detail": "<html>bad gateway</html>"}) == ""
+    assert error_summary({"detail": "x" * 9000}) == ""
 
 
 @pytest.mark.anyio

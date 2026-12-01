@@ -29,6 +29,7 @@ from genesis_api.media.prompt_references import (
     resolve_video_mentions,
 )
 from genesis_api.media.schemas import CanvasDocument
+from genesis_api.media.video_diagnostics import response_error
 
 logger = logging.getLogger(__name__)
 ACTIVE = ("submitting", "queued", "processing", "downloading")
@@ -283,7 +284,9 @@ async def submit_task(
             )
         if 400 <= response.status_code < 500 and response.status_code != 408:
             task.status = "failed"
-            task.error = f"视频服务拒绝创建（{response.status_code}），请检查模型参数或账户额度"
+            task.error = response_error(response, settings) or (
+                f"视频服务拒绝创建（{response.status_code}），请检查模型参数或账户额度"
+            )
         else:
             response.raise_for_status()
             data = response.json()
@@ -393,7 +396,9 @@ async def refresh_task(task: VideoGeneration, session: Session, settings: Settin
     status = data.get("status")
     if status in ("failed", "cancelled"):
         task.status = "failed"
-        task.error = "视频生成失败，请检查提示词和参考素材后重试"
+        task.error = (
+            response_error(response, settings) or "视频生成失败，请检查提示词和参考素材后重试"
+        )
     elif status in ("queued", "pending", "processing", "in_progress"):
         task.status = "queued" if status in ("queued", "pending") else "processing"
         progress = data.get("progress", 0)

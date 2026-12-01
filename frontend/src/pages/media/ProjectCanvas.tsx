@@ -302,6 +302,7 @@ function GenerationNodeComposer({ id, data }: { id: string; data: CanvasNodeData
 function MediaAssetNodeView({ id, data, selected }: NodeProps<CanvasFlowNode>) {
   const [recovering, setRecovering] = useState(false)
   const [recoveryError, setRecoveryError] = useState('')
+  const [diagnostic, setDiagnostic] = useState('')
   const node = data.source
   const kind = node.type === 'image' ? 'image' : node.type === 'video_asset' ? 'video' : 'audio'
   const isImage = kind === 'image'
@@ -315,10 +316,13 @@ function MediaAssetNodeView({ id, data, selected }: NodeProps<CanvasFlowNode>) {
     if (!result || recovering) return
     setRecovering(true)
     setRecoveryError('')
+    setDiagnostic('')
     const path = `/projects/${data.projectId}/${kind}-generations/${result.task_id}`
     try {
-      const task = await api<GenerationTask>(retrySave ? `${path}/retry-download` : path, retrySave ? 'POST' : 'GET')
+      const refreshVideo = kind === 'video' && !retrySave
+      const task = await api<GenerationTask>(retrySave ? `${path}/retry-download` : refreshVideo ? `${path}/refresh` : path, retrySave || refreshVideo ? 'POST' : 'GET')
       data.onGenerationTask(task, false)
+      setDiagnostic(task.diagnostic ?? '')
     } catch (reason) {
       setRecoveryError((reason as Error).message)
     } finally { setRecovering(false) }
@@ -338,7 +342,8 @@ function MediaAssetNodeView({ id, data, selected }: NodeProps<CanvasFlowNode>) {
       : result ? <div className="media-node-drag-surface nopan media-node-media-empty media-image-result" role="status" aria-busy={generating}>
         {generating ? <LoaderCircle size={28} className="is-spinning" aria-hidden="true" /> : <Icon size={28} aria-hidden="true" />}
         <strong>{resultLabel}</strong>{result.error && <span>{result.error}</span>}
-        {!generating && <div className="nodrag nopan"><button type="button" disabled={recovering} onClick={() => void recoverResult(false)}>刷新结果</button>{result.status === 'download_failed' && <button type="button" disabled={recovering} onClick={() => void recoverResult(true)}>重试保存</button>}</div>}
+        {!generating && <div className="nodrag nopan"><button type="button" disabled={recovering} onClick={() => void recoverResult(false)}>{recovering ? '正在核对…' : '刷新结果'}</button>{result.status === 'download_failed' && <button type="button" disabled={recovering} onClick={() => void recoverResult(true)}>重试保存</button>}</div>}
+        {diagnostic && <span>{diagnostic}</span>}
         {recoveryError && <span role="alert">{recoveryError}</span>}
       </div> : <div className="media-node-drag-surface nopan media-node-media-empty"><Icon size={24} aria-hidden="true" /><div className="nodrag"><button type="button" onClick={() => fileInput.current?.click()}>导入{kindLabel}</button><button type="button" onClick={() => data.onOpenNodeAssets(id, kind)}>选择作品素材</button></div></div>}
     {asset && <div className="media-node-media-actions nodrag nopan"><button type="button" aria-label="导入替换" title="导入替换" onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden="true" /></button><button type="button" aria-label="选择作品素材" title="选择作品素材" onClick={() => data.onOpenNodeAssets(id, kind)}><FolderOpen size={15} aria-hidden="true" /></button><button type="button" aria-label="清空节点素材" title="清空节点素材" onClick={() => data.onPatch(id, { asset_id: null, image_result:null, video_result:null })}><X size={15} aria-hidden="true" /></button></div>}

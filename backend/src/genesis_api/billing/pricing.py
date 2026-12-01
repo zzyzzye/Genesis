@@ -118,7 +118,7 @@ class YyapiPricingService:
         if not models or secret is None or not secret.get_secret_value().strip():
             return {}
         try:
-            base, headers, _ = self._control_request(settings, secret.get_secret_value())
+            base, headers, _ = self.control_request(settings, secret.get_secret_value())
             payload = await self._descriptions.get(
                 f"{base}/api/pricing",
                 headers,
@@ -225,7 +225,7 @@ class YyapiPricingService:
         return {model: ModelPricePreview(status="unavailable", note=note) for model in models}
 
     @staticmethod
-    def _control_request(settings: Settings, token: str) -> tuple[str, dict[str, str], str]:
+    def control_request(settings: Settings, token: str) -> tuple[str, dict[str, str], str]:
         """统一校验控制台地址并构造认证头，缓存身份仅使用摘要。"""
         base = settings.yyapi_control_base_url.rstrip("/")
         parsed = urlparse(base)
@@ -249,7 +249,7 @@ class YyapiPricingService:
     async def _catalog(
         self, settings: Settings, token: str, *, refresh: bool = False
     ) -> PricingCatalog:
-        base, headers, identity = self._control_request(settings, token)
+        base, headers, identity = self.control_request(settings, token)
         async with self._lock:
             cached = self._cache.get(identity)
             if not refresh and cached and time.monotonic() - cached[0] < 60:
