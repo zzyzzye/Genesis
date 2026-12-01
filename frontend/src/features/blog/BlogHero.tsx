@@ -1,6 +1,6 @@
 import './BlogHero.css'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { GenesisLogo } from '../../components/GenesisLogo'
@@ -18,22 +18,30 @@ export function BlogHero() {
     rememberJournalSelection({ imageId: image.id, quoteId: quote.id })
   }, [image.id, quote.id])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = hero.current
     if (!element || reducedMotion || typeof element.animate !== 'function') return
     const characters = [...element.querySelectorAll<HTMLElement>('.blog-hero-quote-char')]
-    const enterStep = 140
-    const exitStep = 90
+    const enterStep = 240
+    const exitStep = 180
     const lead = 400
     const hold = 2600
     const duration = lead + characters.length * (enterStep + exitStep) + hold + 650
-    // 一次建立原生时间线：每次完整显示一个字，再按全文逆序逐字隐藏。
-    const animations = characters.map((character, index) => character.animate([
-      { opacity: 0, offset: 0, easing: 'steps(1, end)' },
-      { opacity: 1, offset: (lead + (index + 1) * enterStep) / duration, easing: 'steps(1, end)' },
-      { opacity: 0, offset: (lead + characters.length * enterStep + hold + (characters.length - index) * exitStep) / duration },
-      { opacity: 0, offset: 1 },
-    ], { duration, iterations: Infinity }))
+    // 每个字内部横向展开与收拢；在首帧前建立时间线，避免整句闪现。
+    const hidden = 'inset(0 100% 0 0)'
+    const shown = 'inset(0 0% 0 0)'
+    const animations = characters.map((character, index) => {
+      const enter = lead + index * enterStep
+      const exit = lead + characters.length * enterStep + hold + (characters.length - index - 1) * exitStep
+      return character.animate([
+        { clipPath: hidden, offset: 0 },
+        { clipPath: hidden, offset: enter / duration },
+        { clipPath: shown, offset: (enter + enterStep) / duration },
+        { clipPath: shown, offset: exit / duration },
+        { clipPath: hidden, offset: (exit + exitStep) / duration },
+        { clipPath: hidden, offset: 1 },
+      ], { duration, iterations: Infinity, fill: 'both' })
+    })
     let visible = true
     const update = () => {
       const paused = !visible || document.hidden
