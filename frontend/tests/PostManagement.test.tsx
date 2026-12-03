@@ -19,6 +19,32 @@ const post: BlogPostAdmin = {
 const receipt = { operation_id: 'receipt', affected_ids: ['new'], skipped: [] }
 
 describe('文章导入与批量管理', () => {
+  it.each(['row', 'selection'] as const)('删除入口 %s 确认前不请求，提交范围与版本准确', async mode => {
+    const other = { ...post, id: 'post-other', title: '另外一篇文章' }
+    const onOpenPost = vi.fn()
+    const onRefresh = vi.fn().mockResolvedValue(undefined)
+    const router = createMemoryRouter([{ path: '/posts', element: <PostsIndex token="test" posts={[post, other]} onRestored={vi.fn()} onPendingChange={vi.fn()} onCreatePost={vi.fn()} onOpenPost={onOpenPost} onRefresh={onRefresh} /> }], { initialEntries: ['/posts'] })
+    render(<RouterProvider router={router} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: `选择文章：${other.title}` }))
+    const trigger = screen.getByRole('button', { name: mode === 'row' ? `删除文章：${post.title}` : '删除所选 1 篇文章' })
+    fireEvent.click(trigger)
+    let dialog = screen.getByRole('dialog', { name: '移入回收站 1 篇文章' })
+    expect(within(dialog).getByText(mode === 'row' ? post.title : other.title)).toBeInTheDocument()
+    expect(batchArticles).not.toHaveBeenCalled()
+    expect(onOpenPost).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(batchArticles).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: `选择文章：${other.title}` })).toBeChecked()
+    vi.mocked(batchArticles).mockResolvedValue(receipt)
+    fireEvent.click(trigger)
+    dialog = screen.getByRole('dialog', { name: '移入回收站 1 篇文章' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认移入回收站' }))
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
+    expect(batchArticles).toHaveBeenCalledWith('test', expect.objectContaining({ action: 'trash', items: [{ id: mode === 'row' ? post.id : other.id, expected_updated_at: post.updated_at }] }))
+    expect(await screen.findByText('已移入回收站 1 篇。')).toBeInTheDocument()
+  })
+
   it('选择本页与所有匹配范围区分，跨页保留快照，筛选后清空选择', async () => {
     const posts = Array.from({ length: 45 }, (_, index) => ({ ...post, id: `post-${index}`, title: `文章 ${index}` }))
     const router = createMemoryRouter([{ path: '/posts', element: <PostsIndex token="test" posts={posts} onRestored={vi.fn()} onPendingChange={vi.fn()} onCreatePost={vi.fn()} onOpenPost={vi.fn()} /> }], { initialEntries: ['/posts'] })

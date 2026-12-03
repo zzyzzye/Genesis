@@ -60,7 +60,12 @@
 .studio-post-table .studio-post-table__category { width: 128px; }
 .studio-post-table__category > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-post-table .studio-post-table__date { width: 110px; font-size: 11px; font-variant-numeric: tabular-nums; }
-.studio-post-table .studio-post-table__actions { width: 44px; padding-inline: 2px; }
+.studio-post-table .studio-post-table__actions { width: 104px; padding-inline: 2px; }
+.studio-post-row-actions { display: flex; align-items: center; gap: 2px; }
+.studio-post-row-actions .studio-post-export { width: 32px; height: 36px; }
+.studio-post-delete { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 5px; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 6px; outline: 0; box-shadow: none; background: transparent; color: var(--studio-text); font: inherit; white-space: nowrap; cursor: pointer; }
+.studio-post-delete svg { width: 14px; height: 14px; }
+.studio-post-delete:is(:hover, :focus-visible):not(:disabled) { background: var(--studio-hover); }
 .studio-post-table tbody tr:hover, .studio-post-table tbody tr:focus-within { background: var(--studio-soft); }
 .studio-post-table tbody tr.is-selected { background: var(--studio-hover); }
 .studio-post-state { display: inline-block; padding: 3px 6px; border-radius: 4px; background: var(--studio-soft); color: var(--studio-text); font-size: 11px; white-space: nowrap; }
