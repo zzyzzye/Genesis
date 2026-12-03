@@ -62,10 +62,11 @@ import { attachmentMarkdown, type Attachment } from '../lib/attachments'
 import { EditorAttachmentPicker, type EditorAttachmentAccess } from './EditorAttachmentPicker'
 import { requiresMarkdownSource } from './markdownCompatibility'
 import { editorIcon } from './editorIcons'
+import { EditorCodeBlock } from './EditorCodeBlock'
 
 const genesisCodeBlockTheme = EditorView.theme({
   '&': {
-    backgroundColor: 'var(--studio-soft)',
+    backgroundColor: 'var(--studio-code-content, var(--studio-soft))',
     color: 'var(--studio-ink)',
   },
   '&.cm-focused': { outline: 'none' },
@@ -82,7 +83,7 @@ const genesisCodeBlockTheme = EditorView.theme({
   '.cm-line': { padding: '0 4px' },
   '.cm-gutters': {
     border: '0',
-    backgroundColor: 'var(--studio-soft)',
+    backgroundColor: 'var(--studio-code-gutter, var(--studio-soft))',
     color: 'var(--studio-editor-muted)',
   },
   '.cm-gutterElement': {
@@ -507,7 +508,7 @@ export function MarkdownEditor({
               linkDialogPlugin({ LinkDialog: EditorLinkDialog }),
               tablePlugin(),
               imagePlugin({ ImageDialog: EditorImageDialog }),
-              codeBlockPlugin({ defaultCodeBlockLanguage: 'text' }),
+              codeBlockPlugin({ defaultCodeBlockLanguage: 'text', codeBlockEditorDescriptors: [{ priority: 1, match: () => true, Editor: EditorCodeBlock }] }),
               codeMirrorPlugin({ codeBlockLanguages: { text: '纯文本', javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', json: 'JSON', bash: 'Bash', css: 'CSS', html: 'HTML' }, codeMirrorExtensions: [genesisCodeBlockTheme] }),
               diffSourcePlugin({ viewMode: sourceOnly ? 'source' : 'rich-text', codeMirrorExtensions: [genesisCodeBlockTheme] }),
               markdownShortcutPlugin(),

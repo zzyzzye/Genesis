@@ -41,6 +41,8 @@
   box-sizing: border-box;
 }
 .genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) {
+  --studio-code-content: #f7f7f7;
+  --studio-code-gutter: #ededed;
   margin: 1.9rem 0;
   overflow: hidden;
   border: 0;
@@ -48,7 +50,7 @@
   background: var(--studio-soft);
   box-shadow: none;
 }
-.genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) > div > div:first-child {
+.genesis-code-block > div > div:first-child {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -56,7 +58,7 @@
   min-height: 2.65rem;
   padding: 0 .6rem 0 .9rem;
   border: 0;
-  background: transparent;
+  background: #e8e8e8;
   color: var(--studio-text, #000);
 }
 .genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) [role="combobox"],
@@ -85,11 +87,11 @@
   background: var(--studio-editor-hover);
   color: var(--studio-ink);
 }
-.genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) > div > div:first-child {
+.genesis-code-block > div > div:first-child {
   width: 100%;
   box-sizing: border-box;
 }
-.genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) > div > div:first-child::before {
+.genesis-code-block > div > div:first-child::before {
   content: "代码块";
   margin-right: auto;
   color: var(--studio-text, #000);
@@ -102,6 +104,7 @@
   transition: opacity .16s ease, background-color .16s ease, color .16s ease;
 }
 .genesis-mdx-content [data-lexical-decorator]:has(.cm-editor):hover button[title="删除代码块"],
+.genesis-mdx-content [data-lexical-decorator]:has(.cm-editor):focus-within button[title="删除代码块"],
 .genesis-mdx-content [data-lexical-decorator]:has(.cm-focused) button[title="删除代码块"] {
   opacity: 1;
 }
@@ -177,9 +180,32 @@
   outline: 0;
   box-shadow: none;
 }
-.genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) > div > div:first-child {
+.genesis-code-block > div {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+.genesis-code-block > div > div:first-child {
   position: static !important;
 }
+.genesis-code-block button[title="删除代码块"] { order: 2; flex: none; }
+.genesis-mdx-content .genesis-code-block .genesis-code-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: .3rem;
+  min-width: 4.7rem;
+  padding: .2rem .4rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.genesis-code-copy svg { width: 14px; height: 14px; }
+.genesis-mdx-editor .genesis-code-block .cm-gutters { background: var(--studio-code-gutter); }
+.genesis-mdx-editor .genesis-code-block .cm-content { padding-left: .4rem; }
+.genesis-code-copy-status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .genesis-mdx-content [data-lexical-decorator]:has(.cm-editor) [role="combobox"] {
   width: fit-content !important;
   min-width: 0 !important;
