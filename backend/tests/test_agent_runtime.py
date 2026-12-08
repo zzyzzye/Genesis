@@ -503,7 +503,10 @@ async def test_runtime_validates_context_and_model(monkeypatch: pytest.MonkeyPat
         "genesis_api.agent.runtime.init_chat_model",
         fake_init_chat_model,
     )
-    direct_settings = Settings(text_openai_api_key=SecretStr("x" * 32))
+    direct_settings = Settings(
+        text_openai_api_key=SecretStr("x" * 32),
+        text_openai_base_url="https://api.openai.com/v1",
+    )
     assert runtime._build_model(direct_settings, "openai", "model") is sentinel
     assert calls[-1]["base_url"] == direct_settings.text_openai_base_url
 

@@ -170,7 +170,7 @@ describe('App', () => {
     fireEvent.keyDown(document.body, { key: '/' })
     expect(await screen.findByRole('dialog', { name: '搜索文章' })).toBeInTheDocument()
     fireEvent.change(screen.getByRole('textbox', { name: '搜索文章关键词' }), { target: { value: '模块' } })
-    const submit = await screen.findByRole('button', { name: '查看全部搜索结果' })
+    const submit = await screen.findByRole('button', { name: '查看全部结果' })
     fireEvent.click(submit)
     expect(await screen.findByRole('heading', { name: '搜索「模块」' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/blog')
