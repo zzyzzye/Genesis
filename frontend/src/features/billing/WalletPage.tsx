@@ -8,12 +8,13 @@ import { amountLabel, billingApi, isWallet, type BillingOperation, type Page, ty
 import { ChargeDialog } from './ChargeDialog'
 import { AccountWorkspace } from '../account/AccountWorkspace'
 import { WalletBalance } from './WalletBalance'
+import { ResultCell, ResultDialog, type GenerationResult } from './GenerationResult'
 import './Billing.css'
 
 type Entry = { id: string; kind: string; amount: string; frozen_delta: string; reason: string; created_at: string }
 type Account = Wallet & { id: string; handle: string; display_name: string }
 type Policy = { id: string; model: string; kind: string; active: boolean; max_request_amount: string; evidence: string }
-type AdminOperation = BillingOperation & { user_id: string }
+type AdminOperation = BillingOperation & { user_id: string; result?: GenerationResult | null }
 type Action = { title: string; summary: string; path: string; body: Record<string, unknown> }
 const entryKinds: Record<string, string> = { credit:'人工充值',correction:'账务更正',reserve:'历史预算冻结',release:'历史冻结退回',settle:'费用结算',refund:'供应商退款',review:'人工核对',policy:'价格审核' }
 const kindNames: Record<string, string> = { agent:'Agent 对话',image:'图片生成',video:'视频生成' }
@@ -87,6 +88,7 @@ export function WalletPage({ admin = false, embedded = false, refreshKey = 0, ac
   const [action, setAction] = useState<Action | null>(null)
   const [review, setReview] = useState<AdminOperation | null>(null)
   const [detailsId, setDetailsId] = useState<string | null>(null)
+  const [result, setResult] = useState<GenerationResult | null>(null)
   const [rechargeOpen, setRechargeOpen] = useState(false)
   useEffect(() => { if (!embedded) document.title = admin ? '账务管理 · Genesis' : '我的钱包 · Genesis' }, [admin, embedded])
   const token = getStoredAuthToken()
@@ -184,9 +186,15 @@ export function WalletPage({ admin = false, embedded = false, refreshKey = 0, ac
   }
   const canAdmin = admin && user?.role === 'owner'
   const total = admin || tab === 'usage' ? operations.total : entries.total
-  const operationTable = <div className="billing-records"><table className="billing-table billing-table--usage"><caption className="visually-hidden">生成账单</caption><thead><tr><th>创作内容</th><th>状态</th><th className="billing-number">费用</th><th><span className="visually-hidden">操作</span></th></tr></thead><tbody>{operations.items.map(o => {
+  const operationTable = <div className="billing-records"><table className="billing-table billing-table--usage"><caption className="visually-hidden">生成账单</caption><thead><tr><th>{admin ? '创作内容' : '创作模型'}</th>{!admin && <><th>创作类型</th><th>模型渠道</th><th>生成结果</th></>}<th>状态</th><th className="billing-number">费用</th><th>操作</th></tr></thead><tbody>{operations.items.map(o => {
     const Icon = o.kind === 'image' ? Sparkles : o.kind === 'video' ? Film : MessageSquare
-    return <tr key={o.id} data-long-amount={o.mode === 'paid' && o.status === 'settled' && amountLabel(o.charged_amount).length > 14}><td className="billing-record-name"><div className="billing-record-title"><span className="billing-record-icon"><Icon size={17} strokeWidth={1.5} aria-hidden="true" /></span><div><strong>{o.model}</strong><small>{kindNames[o.kind] ?? o.kind}</small></div></div>{o.note && <p className="billing-record-note">{o.note}</p>}</td><td className="billing-record-status"><span className={`billing-state billing-state--${o.status}`}>{operationStatus(o)}</span></td><td className="billing-number billing-record-amount">{o.mode === 'paid' ? <>{o.status === 'settled' ? amountLabel(o.charged_amount) : '待结算'}</> : <span className="billing-dash">{o.mode === 'free' ? '免费' : '—'}</span>}</td><td className="billing-record-actions"><button type="button" aria-label={`查看 ${o.model} 的费用明细`} onClick={() => setDetailsId(o.id)}>查看明细<ArrowUpRight size={13} aria-hidden="true" /></button>{canAdmin && ['pending','review'].includes(o.status) && <button type="button" onClick={() => setReview(o)}>人工核对</button>}</td></tr>
+    return <tr key={o.id} data-long-amount={o.mode === 'paid' && o.status === 'settled' && amountLabel(o.charged_amount).length > 14}><td className="billing-record-name"><div className="billing-record-title"><span className="billing-record-icon"><Icon size={17} strokeWidth={1.5} aria-hidden="true" /></span><div><strong>{o.model}</strong>{admin && <small>{kindNames[o.kind] ?? o.kind}</small>}</div></div>{o.note && <p className="billing-record-note">{o.note}</p>}</td>
+      {!admin && <>
+        <td className="billing-usage-kind">{kindNames[o.kind] ?? o.kind}</td>
+        <td className="billing-usage-provider">{o.provider === 'mimo' ? 'MiMo' : o.provider || '—'}</td>
+        <td className="billing-result"><ResultCell result={o.result} open={() => setResult(o.result ?? null)} /></td>
+      </>}
+      <td className="billing-record-status"><span className={`billing-state billing-state--${o.status}`}>{operationStatus(o)}</span></td><td className="billing-number billing-record-amount">{o.mode === 'paid' ? <>{o.status === 'settled' ? amountLabel(o.charged_amount) : '待结算'}</> : <span className="billing-dash">{o.mode === 'free' ? '免费' : '—'}</span>}</td><td className="billing-record-actions"><button type="button" aria-label={`查看 ${o.model} 的费用明细`} onClick={() => setDetailsId(o.id)}>查看明细<ArrowUpRight size={13} aria-hidden="true" /></button>{canAdmin && ['pending','review'].includes(o.status) && <button type="button" onClick={() => setReview(o)}>人工核对</button>}</td></tr>
   })}</tbody></table></div>
   const content = <div className={`billing-page${profile ? ' billing-page--account' : ''}`}>
     {!embedded && <header className="account-workspace-heading"><h1>{admin ? '账务管理' : '我的钱包'}</h1><div className="billing-header-tools">{!admin && <button type="button" onClick={() => setRechargeOpen(true)}><CircleHelp size={15} aria-hidden="true" />充值说明</button>}<button className="billing-icon-button" type="button" aria-label="刷新账务" disabled={loading || !token} onClick={() => setRefresh(n => n+1)}><RefreshCw size={16} aria-hidden="true" /></button></div></header>}
@@ -231,6 +239,7 @@ export function WalletPage({ admin = false, embedded = false, refreshKey = 0, ac
     </>}
     {action && <ConfirmAction action={action} cancel={clearAction} done={() => { clearAction(); setReview(null); setFeedback('账务操作已完成'); setRefresh(n => n+1) }} />}
     {detailsId && <ChargeDialog id={detailsId} admin={canAdmin} close={() => setDetailsId(null)} />}
+    {result && token && <ResultDialog result={result} token={token} close={() => setResult(null)} />}
     {rechargeOpen && <RechargeDialog close={() => setRechargeOpen(false)} />}
   </div>
   return embedded ? content : <AccountWorkspace user={user} active={admin ? 'billing' : 'wallet'}>{content}</AccountWorkspace>

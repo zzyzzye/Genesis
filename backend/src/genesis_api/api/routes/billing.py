@@ -32,7 +32,7 @@ from genesis_api.core.config import get_settings
 from genesis_api.identity.models import User
 from genesis_api.media import image
 from genesis_api.media import service as media_service
-from genesis_api.media.models import ImageGeneration
+from genesis_api.media.models import ImageGeneration, MediaAsset, VideoGeneration
 from genesis_api.media.prompt_references import resolve_text_mentions
 from genesis_api.media.schemas import CanvasDocument
 
@@ -147,8 +147,52 @@ def my_operations(
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = session.scalars(
         query.order_by(BillingOperation.created_at.desc()).offset((page - 1) * 20).limit(20)
-    )
-    return {"total": total, "items": [operation_data(row) for row in rows]}
+    ).all()
+    source_ids = [row.source_id for row in rows if row.source_id is not None]
+    results: dict[UUID, dict[str, Any]] = {}
+    if any(row.kind == "agent" for row in rows):
+        for run in session.execute(
+            select(AiChatRun.id, AiChatRun.status, func.substr(AiChatRun.content, 1, 100)).where(
+                AiChatRun.user_id == user.id, AiChatRun.id.in_(source_ids)
+            )
+        ):
+            run_id, status, excerpt = run
+            results[run_id] = {"status": status.value, "excerpt": excerpt, "run_id": str(run_id)}
+
+    media_ids: dict[UUID, list[UUID]] = {}
+    if any(row.kind == "image" for row in rows):
+        for task_id, status, images in session.execute(
+            select(ImageGeneration.id, ImageGeneration.status, ImageGeneration.asset_ids).where(
+                ImageGeneration.owner_id == user.id, ImageGeneration.id.in_(source_ids)
+            )
+        ):
+            results[task_id] = {"status": status}
+            media_ids[task_id] = [UUID(item) for item in images]
+    if any(row.kind == "video" for row in rows):
+        for task_id, status, video in session.execute(
+            select(VideoGeneration.id, VideoGeneration.status, VideoGeneration.asset_id).where(
+                VideoGeneration.owner_id == user.id, VideoGeneration.id.in_(source_ids)
+            )
+        ):
+            results[task_id] = {"status": status}
+            media_ids[task_id] = [video] if video else []
+    if media_ids:
+        ids = {item for group in media_ids.values() for item in group}
+        assets = {
+            asset.id: media_service.asset_data(asset)
+            for asset in session.scalars(
+                select(MediaAsset).where(MediaAsset.owner_id == user.id, MediaAsset.id.in_(ids))
+            )
+        }
+        for task_id, group in media_ids.items():
+            results[task_id]["assets"] = [assets[item] for item in group if item in assets]
+    return {
+        "total": total,
+        "items": [
+            {**operation_data(row), "result": results.get(row.source_id) if row.source_id else None}
+            for row in rows
+        ],
+    }
 
 
 @router.post("/billing/quotes", status_code=201)

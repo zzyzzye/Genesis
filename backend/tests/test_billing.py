@@ -42,6 +42,7 @@ from genesis_api.core.config import Settings, get_settings
 from genesis_api.database.base import Base
 from genesis_api.database.session import get_session
 from genesis_api.identity.models import User, UserRole
+from genesis_api.media.models import ImageGeneration, MediaAsset, VideoGeneration
 
 
 @pytest.fixture
@@ -188,6 +189,37 @@ def test_bill_details_include_safe_task_metrics_and_ordered_calls(state: Any) ->
     session.delete(run)
     session.commit()
     assert routes.operation(operation.id, user, session)["generation_status"] is None
+
+
+@pytest.mark.parametrize("kind", ["image", "video"])
+def test_personal_bill_media_result_ownership(state: Any, kind: str) -> None:
+    """账单关联原任务产物，并跳过已删除及其他用户的素材。"""
+    session, user, owner, _, _, _ = state
+    operation = quote_and_admit(state)
+    operation.kind = kind
+    asset = MediaAsset(
+        id=uuid4(), owner_id=user.id, name="生成结果", kind=kind, mime_type="image/png", size=32
+    )
+    fields = dict(
+        id=operation.source_id,
+        owner_id=user.id,
+        node_id=uuid4(),
+        project_id=uuid4(),
+        snapshot={},
+        status="completed",
+    )
+    task = (
+        ImageGeneration(**fields, asset_ids=[str(uuid4()), str(asset.id)])
+        if kind == "image"
+        else VideoGeneration(**fields, asset_id=asset.id)
+    )
+    session.add_all([asset, task])
+    session.commit()
+    result = routes.my_operations(user, session, page=1)["items"][0]["result"]
+    assert [item["id"] for item in result["assets"]] == [str(asset.id)]
+    asset.owner_id = owner.id
+    session.commit()
+    assert routes.my_operations(user, session, page=1)["items"][0]["result"]["assets"] == []
 
 
 def sample(request_id: str = "gateway-request", quota: int = 126, kind: int = 2) -> dict[str, Any]:

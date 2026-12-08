@@ -48,6 +48,18 @@ window.fetch = async (input, init) => {
     return reply({ available:balance,frozen:'0.00000000',currency:'CNY' },201)
   }
   if (path.endsWith('/admin/billing/policies')) return reply(method === 'GET' ? [] : { id:'policy' },method === 'GET' ? 200 : 201)
+  if (state === 'results' && path.endsWith('/billing/operations')) {
+    const video = { ...imageAsset, id:'bill-video', name:'合成短片', kind:'video', mime_type:'video/mp4' }
+    const items = [
+      { ...bill, result:{ status:'completed', excerpt:'场景从清晨的街道开始。', run_id:'bill-reply' } },
+      { ...bill, id:'bill-image', kind:'image', model:'图片模型', result:{ status:'completed', assets:[imageAsset] } },
+      { ...bill, id:'bill-video', kind:'video', model:'视频模型', result:{ status:'completed', assets:[video] } },
+      { ...bill, id:'bill-failed', kind:'video', model:'视频模型', result:{ status:'failed' } },
+    ]
+    return reply({ items,total:items.length })
+  }
+  if (path.endsWith('/ai/chat/runs/bill-reply')) return reply({ content:'场景从清晨的街道开始。镜头缓缓转向路口。' })
+  if (path.endsWith('/assets/bill-video/playback')) return reply({})
   if (path.endsWith('/billing/operations')) return reply({ items:state === 'empty' ? [] : [bill,{ ...bill,id:'pending',kind:'image',model:'gpt-image-2',status:'pending' },{ ...bill,id:'free',provider:'mimo',mode:'free',model:'mimo-v2.6-flash',charged_amount:'0.00000000' }],total:state === 'empty' ? 0 : 3 })
   if (path.includes('/billing/operations/')) {
     const free = path.endsWith('/free')

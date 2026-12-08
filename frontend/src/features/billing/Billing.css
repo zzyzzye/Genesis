@@ -24,6 +24,7 @@
 .billing-page .account-workspace-heading { align-items:center; margin-bottom:28px; }
 .billing-page .account-workspace-heading h1 { font-size:28px; }
 .billing-feedback { min-height:30px; color:var(--account-muted); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
+.billing-page--account .billing-feedback:empty { min-height:0; }
 .billing-history { margin-top:12px; }.billing-section-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
 .billing-section-heading h2,.billing-admin-section>h2 { margin:0; font-size:18px; font-weight:550; letter-spacing:-.025em; }
 .billing-section-heading>span,.billing-section-heading p { color:var(--account-muted); font-size:12px; }.billing-section-heading p { margin:9px 0 0; line-height:1.8; }
@@ -46,7 +47,7 @@
 .billing-empty>svg { margin-bottom:18px; color:#93938b; }.billing-empty h2,.billing-empty h3 { margin:0 0 10px; color:var(--account-ink); font-size:15px; font-weight:500; }.billing-empty p { margin:0; font-size:12px; line-height:1.8; }.billing-empty>button { min-height:40px; margin-top:18px; color:var(--account-ink); }
 .billing-error { padding:26px; border-radius:12px; background:var(--account-surface); }.billing-error h2 { margin:0; font-size:16px; font-weight:500; }.billing-error p { color:var(--account-muted); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }.billing-error button { background:var(--account-hover); }
 /* 个人账单采用平铺账本，管理账务仍沿用原有表格密度。 */
-.billing-history--personal { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; align-items:center; gap:20px 24px; min-height:300px; }
+.billing-history--personal { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; align-items:center; gap:12px 24px; }
 .billing-history--personal > :not(.billing-section-heading,.billing-history-tabs) { grid-column:1 / -1; }
 .billing-history--personal .billing-section-heading { justify-content:flex-start; gap:12px; margin:0; }
 .billing-history--personal .billing-section-heading h2 { font-size:18px; }
@@ -61,9 +62,20 @@
 .billing-history--personal .billing-table th { height:40px; padding:10px 16px; background:var(--account-surface); font-size:11px; }
 .billing-history--personal .billing-table th:first-child { width:46%; border-radius:8px 0 0 8px; }
 .billing-history--personal .billing-table th:last-child { border-radius:0 8px 8px 0; }
-.billing-history--personal .billing-table--usage th:nth-child(2) { width:16%; }
-.billing-history--personal .billing-table--usage th:nth-child(3) { width:22%; }
-.billing-history--personal .billing-table td { padding:18px 16px; border-bottom:1px solid var(--account-soft); font-size:13px; }
+.billing-history--personal .billing-table--usage th:first-child { width:29%; }
+.billing-history--personal .billing-table--usage th:last-child { text-align:right; }
+.billing-history--personal .billing-usage-provider { overflow-wrap:anywhere; }
+.billing-history--personal .billing-result { color:var(--account-muted); overflow-wrap:anywhere; }
+.billing-page .billing-result-trigger { max-width:100%; padding:4px; background:transparent; color:var(--account-ink); }
+.billing-result-trigger > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.billing-result-trigger .media-preview { flex:none; width:32px; height:32px; min-height:0; overflow:hidden; }
+.billing-result-trigger img { width:100%; height:100%; object-fit:cover; }
+.billing-dialog.billing-result-dialog { width:min(680px,calc(100vw - 32px)); }
+.billing-result-dialog header { display:flex; justify-content:space-between; align-items:center; }
+.billing-result-dialog p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.billing-result-dialog .media-preview { position:relative; height:auto; margin-top:12px; }
+.billing-result-dialog :is(img,video) { display:block; max-width:100%; max-height:60vh; margin:auto; object-fit:contain; }
+.billing-history--personal .billing-table td { padding:9px 16px; border-bottom:1px solid var(--account-soft); font-size:13px; }
 .billing-history--personal .billing-table tbody tr:is(:hover,:focus-within) { background:var(--account-surface); }
 .billing-history--personal .billing-record-title strong { font-size:14px; font-weight:550; }
 .billing-history--personal .billing-record-title small { font-size:12px; }
@@ -78,6 +90,14 @@
 .billing-history--personal .billing-pagination button:is(:hover,:focus-visible):not(:disabled) { background:var(--account-hover); }
 .billing-history--personal .billing-empty,.billing-history-loading { min-height:220px; padding:32px 20px; border-radius:12px; background:var(--account-surface); }
 .billing-history-loading { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--account-muted); font-size:12px; }
+@media(min-width:761px) and (max-width:1100px) {
+  .billing-history--personal .billing-table--usage :is(th,td) { padding-inline:5px; }
+  .billing-history--personal .billing-table--usage th:last-child { width:90px; }
+  .billing-history--personal .billing-table--usage th.billing-number { width:90px; }
+  .billing-history--personal .billing-record-actions button { padding-inline:4px; }
+  .billing-history--personal .billing-table--usage .billing-record-icon { display:none; }
+  .billing-history--personal .billing-table--usage .billing-record-note { margin-left:0; }
+}
 @media(max-width:1100px) {
   .billing-history--personal { grid-template-columns:minmax(0,1fr); gap:16px; }
   .billing-history--personal .billing-history-tabs { justify-self:start; }
@@ -86,10 +106,16 @@
   .billing-history--personal .billing-section-heading { justify-content:space-between; }
   .billing-history--personal .billing-history-tabs { display:grid; grid-template-columns:1fr 1fr; width:100%; }
   .billing-history--personal .billing-history-tabs a { justify-content:center; min-height:44px; }
-  .billing-history--personal .billing-table tr { grid-template-columns:minmax(0,1fr) minmax(80px,42%); gap:10px 12px; padding:18px 0; border-bottom:1px solid var(--account-soft); }
+  .billing-history--personal .billing-table tr { grid-template-columns:minmax(0,1fr) minmax(80px,42%); gap:6px 12px; padding:12px 0; border-bottom:1px solid var(--account-soft); }
   .billing-history--personal .billing-table td { padding:0; border:0; }
   .billing-history--personal .billing-record-note { margin:8px 0 0; }
   .billing-history--personal .billing-record-status { align-self:center; }
+  .billing-history--personal .billing-usage-kind,
+  .billing-history--personal .billing-usage-provider { grid-row:4; color:var(--account-muted); font-size:11px; }
+  .billing-history--personal .billing-usage-provider { text-align:right; }
+  .billing-history--personal .billing-usage-provider::before { content:'渠道 · '; }
+  .billing-history--personal .billing-result { grid-column:1 / -1; grid-row:5; }
+  .billing-history--personal .billing-result::before { content:'生成结果 · '; }
   .billing-history--personal .billing-record-actions button { min-height:40px; padding:8px; }
   .billing-history--personal .billing-table .billing-record-date { grid-column:1 / -1; font-size:11px; }
   .billing-history--personal tr[data-long-amount="true"] .billing-record-name { grid-column:1 / -1; }
