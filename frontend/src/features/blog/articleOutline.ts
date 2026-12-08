@@ -46,6 +46,7 @@ export function resolveArticleAnchor(href: string | undefined, headings: Article
   if (!href?.startsWith('#')) return href
   let anchor: string
   try { anchor = decodeURIComponent(href.slice(1)) } catch { return href }
+  // 正文里的链接可能直接使用标题文字。先保留精确锚点，再按标题匹配，以免重名章节跳错。
   if (headings.some(heading => heading.id === anchor)) return href
   const normalize = (value: string) => value.toLowerCase().replace(/^[一二三四五六七八九十]+[、.．]\s*/, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-')
   const target = headings.find(heading => normalize(heading.text) === normalize(anchor))

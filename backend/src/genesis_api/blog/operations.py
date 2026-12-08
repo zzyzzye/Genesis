@@ -187,6 +187,7 @@ def apply_batch(session: Session, owner: User, data: BlogBatchWrite) -> BlogOper
                 [post.category_id] if post.category_id else []
             )
             if data.action in {"publish", "schedule"}:
+                # 定时发布也要提前通过发布校验；下方真正写入时只设置计划时间，文章仍是草稿。
                 fields["status"] = BlogPostStatus.PUBLISHED
             if data.action == "unpublish":
                 fields.update(status=BlogPostStatus.DRAFT, scheduled_at=None)

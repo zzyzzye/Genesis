@@ -99,6 +99,7 @@ export function useCanvas(projectId: string, userId: string) {
           return source && source.asset_id === node.asset_id && source.name !== node.name ? { ...node, name:source.name } : node
         }) }
         version.current = result.version; saved.current = JSON.stringify(canonical); serverBase.current = stored
+        // 保存请求发出后仍可编辑。只有画布仍与发出的快照一致，才能用回包更新节点并清除草稿。
         const clean = JSON.stringify(current.current) === encoded
         if (clean && canonical.nodes.some((node, index) => node !== next.nodes[index])) { current.current = canonical; setDocument(canonical) }
         setDirty(!clean); setStatus(clean ? '已保存' : '有待保存修改')

@@ -14,6 +14,7 @@ def capture_revision(session: Session, post: BlogPost) -> None:
         return
     if post.id is None:
         post.id = uuid4()
+    # 查询期间不触发 flush，因此数据库看不到本事务刚添加的快照，需要同时检查 session.new。
     with session.no_autoflush:
         if any(
             isinstance(item, BlogPostRevision)

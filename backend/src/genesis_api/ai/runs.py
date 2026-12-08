@@ -374,6 +374,8 @@ class AiChatRunManager:
                         if isinstance(token, TextMessageContentEvent):
                             pending += token.delta
                         elif isinstance(token, MessagesSnapshotEvent):
+                            # 快照可能含前几轮对话。本轮正文已包含此前的文本增量，须整段替换；
+                            # 澄清问题来自独立事件，重建正文时要单独补回。
                             content = (
                                 "".join(
                                     message.content or ""

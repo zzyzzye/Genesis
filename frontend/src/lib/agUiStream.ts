@@ -37,6 +37,7 @@ function normalizeSseResponse(response: Response, signal: AbortSignal): Response
     .pipeThrough(new TextDecoderStream(), { signal })
     .pipeThrough(new TransformStream<string, string>({
       transform(chunk, controller) {
+        // CRLF 可能被拆到两个数据块，先留住末尾的 CR，避免把一次换行解析成 SSE 空行。
         const text = (trailingCr ? '\r' : '') + chunk
         trailingCr = text.endsWith('\r')
         controller.enqueue((trailingCr ? text.slice(0, -1) : text).replace(/\r\n?/g, '\n'))

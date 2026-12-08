@@ -190,6 +190,7 @@ def detach_legacy_video_results(
                 video_result=GenerationResult(task_id=task.id, index=0, status="completed"),
             )
             nodes.append(result)
+        # 拆分后，下游节点引用的是视频成品。连线起点和提示词里的节点 ID 必须一同迁移。
         targets = {
             edge.target for edge in edges if edge.source == source.id and edge.target != result.id
         }

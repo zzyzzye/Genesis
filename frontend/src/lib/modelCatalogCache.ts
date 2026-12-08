@@ -20,9 +20,11 @@ export function createModelCatalogCache<T>(ttl = Infinity) {
     const active = pending.get(key)
     if (active) return active
     const request = load().then((value) => {
+      // 切换登录会话会清空缓存，但旧请求仍可能返回；写回前再次核对归属。
       if (identity === token) values.set(key, { value, at: Date.now() })
       return value
     }).finally(() => {
+      // 新会话可能已用同一个 key 发起请求，旧请求只能移除自己的记录。
       if (pending.get(key) === request) pending.delete(key)
     })
     pending.set(key, request)

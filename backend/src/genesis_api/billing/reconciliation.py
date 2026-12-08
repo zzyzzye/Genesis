@@ -130,6 +130,8 @@ def apply_rows(session: Session, channel: str, rows: list[dict[str, Any]]) -> No
             charge.refund_ids = [*charge.refund_ids, refund_id]
             charge.amount -= refund
             if operation.status == "settled":
+                # 预付任务的实扣额受预留金额限制，成本下调后仍可能高于上限。
+                # 钱包只退还重新计算后减少的实扣额。
                 old_charged = operation.charged
                 operation.cost = max(ZERO, operation.cost - refund)
                 operation.charged = (
